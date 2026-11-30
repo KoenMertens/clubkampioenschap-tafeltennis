@@ -108,6 +108,94 @@ for (let n = 3; n <= 60; n++) {
   assert.deepStrictEqual(TT.pouleStandings(s, 'A').rows.map(r => r.id), ['A', 'C', 'B', 'D']);
 }
 
+// --- keuze bij gelijkstand: onderlinge wedstrijden (KTTB) of alle wedstrijden (set- en puntensaldo)
+{
+  const mk = (rule, ids = ['A', 'B', 'C', 'D']) => {
+    const s = TT.newState();
+    s.settings.tieRule = rule;
+    ids.forEach(n => s.players.push({ id: n, name: n, rank: 'NG' }));
+    s.poules = [{ id: 'A', players: ids.slice() }];
+    TT.startPoules(s);
+    const find = (x, y) => s.matches.find(m => (m.p1 === x && m.p2 === y) || (m.p1 === y && m.p2 === x));
+    const flip = a => a.map(([p, q]) => [q, p]);
+    // res('A', 'B', sets uit het standpunt van A) of res('A', 'B', null, [2, 1]) = enkel setscore
+    const res = (x, y, sets, score) => { const m = find(x, y); TT.setResult(s, m.id, sets ? { sets: m.p1 === x ? sets : flip(sets) } : { score: m.p1 === x ? score : score.slice().reverse() }); return m; };
+    return { s, res, st: () => TT.pouleStandings(s, 'A'), ids: () => TT.pouleStandings(s, 'A').rows.map(r => r.id).join('') };
+  };
+  assert.strictEqual(TT.newState().settings.tieRule, 'h2h', 'standaard: onderlinge wedstrijden');
+  assert.strictEqual(TT.migrate({ settings: {}, matches: [] }).settings.tieRule, 'h2h');
+  assert.strictEqual(TT.migrate({ settings: { tieRule: 'all' }, matches: [] }).settings.tieRule, 'all');
+
+  // Geval van Martin: A, B en C winnen 2 keer (en van D), onderling elk 1 winst en 3-3 in sets.
+  // Onderling punten: A 58-59, B 56-52, C 51-54 -> KTTB: B, A, C.
+  // Tegen D: A +20, B +4, C +12 punten; setsaldo over alles is voor iedereen +2 -> alle wedstrijden: A, C, B.
+  const martin = (rule, scoreOnlyAB) => {
+    const t = mk(rule);
+    if (scoreOnlyAB) t.res('A', 'B', null, [2, 1]); else t.res('A', 'B', [[11, 9], [9, 11], [11, 9]]);
+    t.res('B', 'C', [[11, 5], [5, 11], [11, 5]]);
+    t.res('C', 'A', [[11, 8], [8, 11], [11, 8]]);
+    t.res('A', 'D', [[11, 1], [11, 1]]); t.res('B', 'D', [[11, 9], [11, 9]]); t.res('C', 'D', [[11, 5], [11, 5]]);
+    return t;
+  };
+  {
+    const t = martin('h2h'), st = t.st();
+    assert.strictEqual(t.ids(), 'BACD');
+    assert.deepStrictEqual(st.notes.map(n => n.by), ['h2h-points']);
+    assert(!st.undecided);
+  }
+  {
+    const t = martin('all'), st = t.st();
+    assert.strictEqual(t.ids(), 'ACBD');
+    assert.deepStrictEqual(st.notes.map(n => n.by), ['all-points']);
+  }
+  // Enkel setscore bij A-B: punten nodig maar niet ingevuld -> onbeslist, geen stille terugval.
+  for (const rule of ['h2h', 'all']) {
+    const t = martin(rule, true), st = t.st(), ab = t.s.matches.find(m => [m.p1, m.p2].sort().join('') === 'AB');
+    assert(st.complete && st.undecided, rule + ': onbeslist verwacht');
+    const miss = st.notes.find(n => n.by === 'missing');
+    assert.deepStrictEqual(miss.ids.slice().sort(), ['A', 'B', 'C']);
+    assert.deepStrictEqual(miss.matches, [ab.id]);
+    assert.deepStrictEqual(st.rows.map(r => r.undecided), [true, true, true, false]);
+    // de eindrondes krijgen de plaatshouder, niet stilaan een gok
+    t.s.settings.qualifiers = 2;
+    TT.startKnockout(t.s);
+    const ko = t.s.matches.filter(m => m.kind === 'main');
+    assert(ko.some(m => m.p1 === '?A:1' || m.p2 === '?A:1'), rule + ': plaatshouder blijft');
+    // punten alsnog ingevuld -> beslist en ingevuld in de eindrondes
+    TT.setResult(t.s, ab.id, { sets: ab.p1 === 'A' ? [[11, 9], [9, 11], [11, 9]] : [[9, 11], [11, 9], [9, 11]] });
+    assert(!t.st().undecided);
+    assert.strictEqual(t.ids(), rule === 'h2h' ? 'BACD' : 'ACBD');
+    assert(!t.s.matches.some(m => m.kind === 'main' && (m.p1 === '?A:1' || m.p2 === '?A:1')));
+  }
+  // Wordt de gelijkstand al op sets beslist, dan zijn ontbrekende punten geen probleem.
+  {
+    const t = mk('h2h');
+    t.res('A', 'B', null, [2, 0]); t.res('B', 'C', null, [2, 1]); t.res('C', 'A', null, [2, 1]);
+    ['A', 'B', 'C'].forEach(x => t.res(x, 'D', null, [2, 0]));
+    assert.strictEqual(t.ids(), 'ACBD');                    // onderling sets A 3-2, C 3-3, B 2-3
+    assert(!t.st().undecided);
+    assert.deepStrictEqual(t.st().notes.map(n => n.by), ['h2h-sets']);
+  }
+  // Alle wedstrijden: setsaldo beslist eerst (A verliest een set tegen D).
+  {
+    const t = mk('all');
+    t.res('A', 'B', [[11, 9], [9, 11], [11, 9]]); t.res('B', 'C', [[11, 5], [5, 11], [11, 5]]); t.res('C', 'A', [[11, 8], [8, 11], [11, 8]]);
+    t.res('A', 'D', [[11, 1], [1, 11], [11, 1]]); t.res('B', 'D', [[11, 9], [11, 9]]); t.res('C', 'D', [[11, 5], [11, 5]]);
+    // setsaldo: A +1, B +2, C +2 -> A laatst; B en C: puntensaldo B 78-70 (+8), C 73-64 (+9) -> C voor B, ook al won B onderling
+    assert.strictEqual(t.ids(), 'CBAD');
+    assert.deepStrictEqual(t.st().notes.map(n => n.by), ['all-sets', 'all-points']);
+  }
+  // Alle wedstrijden, 2 overblijvende spelers met gelijk set- en puntensaldo: hun onderlinge wedstrijd.
+  {
+    const t = mk('all'), W = [[11, 5], [11, 5]];
+    t.res('B', 'A', W); t.res('A', 'C', W); t.res('A', 'D', W);     // A 2 winst
+    t.res('B', 'D', W); t.res('C', 'B', W);                           // B 2 winst (o.a. tegen A)
+    t.res('D', 'C', W);                                               // C en D 1 winst
+    assert.strictEqual(t.ids(), 'BADC');
+    assert.deepStrictEqual(t.st().notes.map(n => n.by), ['h2h-mp', 'h2h-mp']);
+  }
+}
+
 // --- slangsysteem en clubtabellen (zoals 'Tabellen voor eindrondes')
 {
   const mk = n => Array.from({ length: n }, (_, i) => ({ id: 'p' + (i + 1), name: 'S' + (i + 1), rank: 'NG' }));
@@ -267,8 +355,8 @@ for (let n = 3; n <= 40; n++) for (let rep = 0; rep < 15; rep++) for (const cons
     s.matches = []; s.poules = [];
   }
   // oude back-ups: zonder uitslagen -> voorgift, met uitslagen blijft het oude systeem
-  assert.deepStrictEqual(TT.migrate({ settings: { handicap: 'half' }, matches: [] }).settings, { handicap: 'lead', hcRound: 'down', drawTie: 'az' });
-  assert.deepStrictEqual(TT.migrate({ settings: { handicap: 'up' }, matches: [{ winner: 'x' }] }).settings, { handicap: 'target', hcRound: 'up', drawTie: 'az' });
+  assert.deepStrictEqual(TT.migrate({ settings: { handicap: 'half' }, matches: [] }).settings, { handicap: 'lead', hcRound: 'down', drawTie: 'az', tieRule: 'h2h' });
+  assert.deepStrictEqual(TT.migrate({ settings: { handicap: 'up' }, matches: [{ winner: 'x' }] }).settings, { handicap: 'target', hcRound: 'up', drawTie: 'az', tieRule: 'h2h' });
   assert.strictEqual(TT.migrate({ settings: { handicap: 'none' } }).settings.handicap, 'none');
   s.settings.handicap = 'none';
   assert.deepStrictEqual(tg('a', 'd').t, [11, 11]);            // uit

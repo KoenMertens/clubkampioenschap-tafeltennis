@@ -68,6 +68,9 @@ tr.q td{background:var(--hi)}
 .tbl .vs{font-size:16px;font-weight:600}
 .notice{padding:10px 12px;border-radius:8px;background:#fff7e6;border:1px solid #f3d19e;margin-bottom:14px}
 .notice.ok{background:#eaf7ee;border-color:#b6e0c2}
+.notice.err{background:#fdecec;border-color:#f1b0b0;color:#8a1c1c}
+.tienotes{margin-top:6px;font-size:12px;color:var(--muted)}.tienotes div{margin-top:2px}
+.tienotes .notice{margin:6px 0 0;font-size:13px}
 .champ{font-size:20px;font-weight:700}
 /* club (TTC Sterke Stut): afbeeldingen komen van sterkestut.be en verdwijnen als ze niet laden (offline) */
 .logo{height:40px;border-radius:5px;display:block;border:1px solid rgba(255,255,255,.35)}
@@ -302,6 +305,23 @@ const I18N_TABLE = {
   "forfait": ["forfait", "walkover"],
   "Wijzig": ["Modifier", "Edit"],
   "Uitslag": ["Résultat", "Result"],
+  "Keuze bij gelijkstand": ["Choix en cas d’égalité", "Tiebreak rule"],
+  "Onderlinge wedstrijden (KTTB)": ["Matchs entre eux (FRBTT)", "Head-to-head matches (KTTB)"],
+  "Alle wedstrijden": ["Tous les matchs", "All matches"],
+  "Een andere keuze bij gelijkstand herberekent meteen alle poulestanden en de plaatsen in de eindrondes. Staat daardoor iemand anders in een al gespeelde eindrondewedstrijd, dan wordt de wijziging geweigerd: wis eerst die uitslag.": ["Changer le choix en cas d’égalité recalcule aussitôt tous les classements de poule et les places dans le tableau final. Si cela change un joueur dans un match final déjà joué, la modification est refusée : effacez d’abord ce résultat.", "Changing the tiebreak rule immediately recalculates all group standings and the places in the knockout rounds. If that would change a player in a knockout match already played, the change is refused: clear that result first."],
+  "Poulestanden herberekend. Gewijzigde volgorde in poule {0}.": ["Classements de poule recalculés. Ordre modifié dans la poule {0}.", "Group standings recalculated. Order changed in group {0}."],
+  "Poulestanden herberekend. Geen enkele volgorde veranderde.": ["Classements de poule recalculés. Aucun ordre n’a changé.", "Group standings recalculated. No order changed."],
+  "Er zijn al eindrondewedstrijden gespeeld. De poulestanden worden herberekend; verandert daardoor wie er in een gespeelde eindrondewedstrijd staat, dan wordt de wijziging geweigerd. Doorgaan?": ["Des matchs du tableau final ont déjà été joués. Les classements de poule seront recalculés ; si cela change un joueur dans un match final déjà joué, la modification sera refusée. Continuer ?", "Knockout matches have already been played. Group standings will be recalculated; if that changes a player in a knockout match already played, the change will be refused. Continue?"],
+  "beslist op onderlinge matchpunten": ["départagés par les points de match entre eux", "decided by head-to-head match points"],
+  "beslist op onderlinge sets": ["départagés par les manches entre eux", "decided by head-to-head games"],
+  "beslist op onderlinge punten": ["départagés par les points entre eux", "decided by head-to-head points"],
+  "beslist op setsaldo over alle poulewedstrijden": ["départagés par la différence de manches sur tous les matchs de poule", "decided by game difference over all group matches"],
+  "beslist op puntensaldo over alle poulewedstrijden": ["départagés par la différence de points sur tous les matchs de poule", "decided by point difference over all group matches"],
+  "geen verschil: volgorde van het poulenummer (loting)": ["aucune différence : ordre du numéro dans la poule (tirage au sort)", "no difference: order of the group number (draw)"],
+  "Gelijkstand {0}: {1}.": ["Égalité {0} : {1}.", "Tie {0}: {1}."],
+  "Gelijkstand {0} moet op punten beslist worden, maar bij deze wedstrijden staat enkel de setscore: {1}. Vul de punten per set in; tot dan is de volgorde onbeslist (?).": ["L’égalité {0} doit être départagée aux points, mais pour ces matchs seul le score en manches est saisi : {1}. Saisissez les points par manche ; d’ici là, l’ordre reste indécis (?).", "The tie {0} must be decided on points, but these matches only have a game score: {1}. Enter the points per game; until then the order is undecided (?)."],
+  "Blauwe rijen gaan door naar de hoofdtabel. Rangschikking: matchpunten (winst 2, verlies 1, forfait 0), daarna setsaldo en puntensaldo over alle poulewedstrijden, daarna onderling resultaat.": ["Les lignes bleues passent au tableau principal. Classement : points de match (victoire 2, défaite 1, forfait 0), puis différence de manches et de points sur tous les matchs de poule, puis résultats entre eux.", "Blue rows go through to the main draw. Ranking: match points (win 2, loss 1, walkover 0), then game and point difference over all group matches, then head-to-head results."],
+  "Stand nog onbeslist in poule {0}: er ontbreken punten om een gelijkstand te beslissen. Zie het tabblad Poules.": ["Classement encore indécis dans la poule {0} : il manque des points pour départager une égalité. Voir l’onglet Poules.", "Standings still undecided in group {0}: points are missing to decide a tie. See the Groups tab."],
   "Bij gelijk klassement": ["À classement égal", "Equal ranking"],
   "alfabetisch": ["ordre alphabétique", "alphabetical"],
   "omgekeerd alfabetisch": ["ordre alphabétique inversé", "reverse alphabetical"],
@@ -443,7 +463,7 @@ const TT = (() => {
     return {
       version: 1,
       name: L('Clubkampioenschap'),
-      settings: { bestOf: 3, bestOfFinals: 5, handicap: 'lead', hcRound: 'down', tables: 4, pouleSize: 4, qualifiers: 2, consolation: true, drawTie: 'az' },
+      settings: { bestOf: 3, bestOfFinals: 5, handicap: 'lead', hcRound: 'down', tables: 4, pouleSize: 4, qualifiers: 2, consolation: true, drawTie: 'az', tieRule: 'h2h' },
       stage: 'setup',            // setup | draw | poules | knockout
       players: [],               // {id,name,rank,withdrawn}
       poules: [],                // {id:'A', players:[pid]}
@@ -617,20 +637,65 @@ const TT = (() => {
     return st;
   }
   const frac = (w, l) => (w + l) ? w / (w + l) : 0.5;
+  // Heeft deze gespeelde wedstrijd geen punten? (enkel een setscore zoals 2-1; forfait telt niet)
+  const lacksPoints = m => isDone(m) && !m.wo && !(m.sets && m.sets.length);
 
-  // Recursieve rangschikking: matchpunten, bij gelijkstand onderlinge resultaten
-  // (matchpunten, setverhouding, puntenverhouding) tussen enkel de betrokken spelers.
-  function orderTied(ids, matches, tiebreak, first) {
-    if (ids.length <= 1) return ids.slice();
-    const sub = first ? matches : matches.filter(m => ids.includes(m.p1) && ids.includes(m.p2));
-    const st = statsFor(ids, sub);
-    const crits = [x => x.mp, x => frac(x.sw, x.sl), x => frac(x.pw, x.pl)];
-    for (const c of crits) {
-      const groups = groupBy(ids, id => c(st[id]));
-      if (groups.length > 1) return groups.flatMap(g => orderTied(g, matches, tiebreak, false));
+  // Keuze bij gelijkstand (instelling tieRule, vast tijdens het tornooi). Eerst telt altijd het
+  // aantal matchpunten over alle poulewedstrijden. Daarna:
+  //  - 'h2h' (onderlinge wedstrijden, KBTTB, standaard): enkel de wedstrijden tussen de gelijk
+  //    geëindigde spelers: matchpunten, setverhouding, puntenverhouding. Valt de groep uiteen, dan
+  //    begint het opnieuw bij de overblijvende spelers (bij 2 spelers beslist dus hun onderlinge
+  //    wedstrijd).
+  //  - 'all' (alle wedstrijden): setsaldo (gewonnen min verloren sets) over alle poulewedstrijden,
+  //    dan puntensaldo over alle poulewedstrijden, dan de onderlinge wedstrijd(en) tussen de
+  //    overblijvende spelers.
+  // Daarna de loting: het poulenummer (tiebreak). Moet de stand op punten beslist worden en
+  // ontbreken er punten (enkel setscore ingegeven), dan blijft die groep 'onbeslist' en wordt
+  // gemeld welke wedstrijden nog punten nodig hebben.
+  // Geeft {order, notes:[{ids, by, matches?}], undecided:Set}.
+  const TIE_RULES = ['h2h', 'all'];
+  function rankPoule(ids, matches, tiebreak, rule) {
+    const notes = [], undecided = new Set(), total = statsFor(ids, matches);
+    const among = g => matches.filter(m => g.includes(m.p1) && g.includes(m.p2));
+    const involving = g => matches.filter(m => g.includes(m.p1) || g.includes(m.p2));
+    const split = (g, by, groups) => { notes.push({ ids: g.slice(), by }); return groups.flatMap(x => tie(x)); };
+    function tie(g) {
+      if (g.length <= 1) return g.slice();
+      const crits = rule === 'all'
+        ? [['all-sets', x => total[x].sw - total[x].sl, null], ['all-points', x => total[x].pw - total[x].pl, involving(g)], ['h2h-mp', null, null]]
+        : [['h2h-mp', null, null], ['h2h-sets', null, null], ['h2h-points', null, among(g)]];
+      const h2h = statsFor(g, among(g));
+      const val = { 'h2h-mp': x => h2h[x].mp, 'h2h-sets': x => frac(h2h[x].sw, h2h[x].sl), 'h2h-points': x => frac(h2h[x].pw, h2h[x].pl) };
+      for (const [by, f, needPts] of crits) {
+        const groups = groupBy(g, f || val[by]);
+        if (needPts) {
+          // Punten zijn pas nodig als de sets niet beslisten. Ontbreken ze, dan geen stille terugval.
+          const miss = needPts.filter(lacksPoints);
+          if (miss.length) { notes.push({ ids: g.slice(), by: 'missing', matches: miss.map(m => m.id) }); g.forEach(x => undecided.add(x)); return g.slice().sort(tiebreak); }
+        }
+        if (groups.length > 1) return split(g, by, groups);
+      }
+      notes.push({ ids: g.slice(), by: 'lot' });
+      return g.slice().sort(tiebreak);
     }
-    return ids.slice().sort(tiebreak);
+    const order = groupBy(ids, x => total[x].mp).flatMap(g => tie(g));
+    return { order, notes, undecided };
   }
+  // Keuze bij gelijkstand wijzigen, ook tijdens het tornooi. De poulestanden worden altijd opnieuw
+  // berekend; zijn de eindrondes er al, dan worden de plaatsen erin opnieuw afgeleid. Zou daardoor
+  // iemand anders in een al gespeelde eindrondewedstrijd staan, dan gooit rederive een fout en
+  // blijft alles zoals het was. Geeft de poules waarvan de volgorde veranderde.
+  function setTieRule(s, rule) {
+    if (!TIE_RULES.includes(rule)) rule = 'h2h';
+    const ord = () => Object.fromEntries(s.poules.map(p => [p.id, pouleStandings(s, p.id).rows.map(r => r.id + (r.undecided ? '?' : '')).join()]));
+    const before = ord();
+    s.settings.tieRule = rule;
+    if (s.stage === 'knockout') rederive(s);
+    const after = ord();
+    return s.poules.map(p => p.id).filter(id => before[id] !== after[id]);
+  }
+  // Oude naam, nog gebruikt door tests: enkel de volgorde volgens de onderlinge wedstrijden.
+  const orderTied = (ids, matches, tiebreak) => rankPoule(ids, matches, tiebreak, 'h2h').order;
   function groupBy(ids, key) {
     const vals = ids.map(id => [id, key(id)]).sort((a, b) => b[1] - a[1]);
     const out = [];
@@ -640,13 +705,14 @@ const TT = (() => {
   function pouleStandings(s, pouleId) {
     const p = s.poules.find(x => x.id === pouleId);
     const ms = s.matches.filter(m => m.kind === 'poule' && m.poule === pouleId);
-    const byId = Object.fromEntries(s.players.map(x => [x.id, x]));
     // Bij volledige gelijkstand (en vóór de eerste wedstrijd) geldt het nummer in de poule: de
     // volgorde van de loting, dus dezelfde nummers 1-4 als in de wedstrijden "1-4, 2-3, …".
     const tb = (a, b) => p.players.indexOf(a) - p.players.indexOf(b);
-    const order = orderTied(p.players, ms, tb, true);
+    const rule = TIE_RULES.includes(s.settings.tieRule) ? s.settings.tieRule : 'h2h';
+    const { order, notes, undecided } = rankPoule(p.players, ms, tb, rule);
     const st = statsFor(p.players, ms);
-    return { complete: ms.length > 0 && ms.every(isDone), rows: order.map((id, i) => Object.assign({ pos: i + 1, nr: p.players.indexOf(id) + 1 }, st[id])) };
+    return { complete: ms.length > 0 && ms.every(isDone), rule, notes, undecided: undecided.size > 0,
+      rows: order.map((id, i) => Object.assign({ pos: i + 1, nr: p.players.indexOf(id) + 1, undecided: undecided.has(id) }, st[id])) };
   }
   const allPoulesDone = s => s.matches.some(m => m.kind === 'poule') && s.matches.filter(m => m.kind === 'poule').every(isDone);
 
@@ -803,6 +869,7 @@ const TT = (() => {
     if (!pouleComplete(s, pouleId)) return t;
     const row = pouleStandings(s, pouleId).rows[pos - 1];
     if (!row) return 'BYE';
+    if (row.undecided) return t;             // gelijkstand wacht op punten: plaatshouder blijft staan
     return s.players.find(x => x.id === row.id)?.withdrawn ? 'BYE' : row.id;
   }
   // Leidt de eindrondetabellen opnieuw af uit de poulestanden en de al gespeelde eindrondewedstrijden.
@@ -961,6 +1028,7 @@ const TT = (() => {
     if (!['lead', 'target', 'none'].includes(st.handicap)) st.handicap = 'none';
     if (st.hcRound !== 'up') st.hcRound = 'down';
     if (!DRAW_TIES.includes(st.drawTie)) st.drawTie = 'az';
+    if (!TIE_RULES.includes(st.tieRule)) st.tieRule = 'h2h';
     return s;
   }
   function assign(s, id, table) {
@@ -1014,7 +1082,7 @@ const TT = (() => {
     return { first: get(1), second: get(2), third: get(3) ? [get(3)] : [] };
   }
 
-  return { RANKS, DRAW_TIES, sortName, rankValue, newState, pouleSizes, drawPoules, roundRobin, startPoules, parseSet, validSet, checkSets,
+  return { RANKS, DRAW_TIES, TIE_RULES, rankPoule, setTieRule, sortName, rankValue, newState, pouleSizes, drawPoules, roundRobin, startPoules, parseSet, validSet, checkSets,
     checkScore, pouleStandings, allPoulesDone, seedOrder, meetRound, buildBracket, clubBracket, CLUB_TABLES, koEntries, startKnockout, resetKnockout,
     setResult, clearResult, canEdit, withdraw, addLatePlayer, readyMatches, freeTables, assign, autoAssign, busyPlayers,
     targets, migrate, pickUmpire, isToken, rederive, pouleComplete, maxDepth, groupLabel, placements, finalRanking, podium, isDone, isPlayable, nextId, pouleName };
@@ -1348,6 +1416,7 @@ function viewPlayers() {
       <label>${L('Door naar hoofdtabel')} <select data-set="qualifiers">${[1, 2, 3].map(b => `<option value="${b}" ${s.settings.qualifiers === b ? 'selected' : ''}>${L('top {0}', b)}</option>`).join('')}</select></label>
       <label><input type="checkbox" data-set="consolation" ${s.settings.consolation ? 'checked' : ''}> ${L('Troosttabel voor de anderen')}</label>
       ${hcSelect(s)}
+      ${tieRuleSelect(s)}
     </div></div>`;
     h += clubPicker();
     h += `<div class="card"><h2>${L('Spelers toevoegen')}</h2>
@@ -1389,11 +1458,11 @@ function standingTable(pid, compact) {
   let h = `<table class="${compact ? '' : 'pb'}"><tr><th>${compact ? '#' : L('Nr')}</th><th>${L('Speler')}</th><th class="num" title="${L('Gespeeld')}">${compact ? L('Gesp') : L('G')}</th><th class="num" title="${L('Gewonnen')}">${L('W')}</th><th class="num" title="${L('Verloren')}">${L('V')}</th>${compact ? '' : `<th class="num" title="${L('Matchpunten')}">${L('Ptn')}</th>`}<th class="num">${L('Sets')}</th>${compact ? '' : `<th class="num">${L('Punten')}</th><th class="num" title="${L('Plaats in de poule')}">${L('Pl.')}</th>`}</tr>`;
   rows.forEach(r => {
     const wd = state.players.find(p => p.id === r.id)?.withdrawn;
-    h += `<tr class="${started && r.pos <= q ? 'q' : ''}"><td>${compact ? r.pos : `<b>${r.nr}</b>`}</td><td>${esc(pname(r.id))} <span class="muted small">${esc(prank(r.id))}</span>${wd ? ` <span class="pill">${L('afgemeld')}</span>` : ''}</td>
+    h += `<tr class="${started && r.pos <= q && !r.undecided ? 'q' : ''}"><td>${compact ? (r.undecided ? '?' : r.pos) : `<b>${r.nr}</b>`}</td><td>${esc(pname(r.id))} <span class="muted small">${esc(prank(r.id))}</span>${wd ? ` <span class="pill">${L('afgemeld')}</span>` : ''}</td>
       <td class="num">${r.played}</td><td class="num">${r.won}</td><td class="num">${r.lost}</td>${compact ? '' : `<td class="num">${r.mp}</td>`}
-      <td class="num">${r.sw}-${r.sl}</td>${compact ? '' : `<td class="num">${r.pw}-${r.pl}</td><td class="num"><b>${started ? r.pos : ''}</b></td>`}</tr>`;
+      <td class="num">${r.sw}-${r.sl}</td>${compact ? '' : `<td class="num">${r.pw}-${r.pl}</td><td class="num"><b>${started ? (r.undecided ? '?' : r.pos) : ''}</b></td>`}</tr>`;
   });
-  return h + '</table>';
+  return h + '</table>' + tieNotesHtml(st);
 }
 function matchLine(m, opts = {}) {
   const done = TT.isDone(m);
@@ -1407,6 +1476,23 @@ function matchLine(m, opts = {}) {
     ${opts.noBtn ? '' : `<button class="sm noprint" data-action="score" data-id="${m.id}">${done ? L('Wijzig') : L('Uitslag')}</button>`}</div>`;
 }
 const tieSelect = () => `<label>${L('Bij gelijk klassement')} <select data-set="drawTie">${[['az', L('alfabetisch')], ['za', L('omgekeerd alfabetisch')], ['random', L('willekeurig')], ['list', L('volgorde van de spelerslijst')]].map(([v, t]) => `<option value="${v}" ${state.settings.drawTie === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+// Keuze bij gelijkstand (settings.tieRule): enkel te kiezen vóór de loting, daarna vast.
+const tieRuleName = r => r === 'all' ? L('Alle wedstrijden') : L('Onderlinge wedstrijden (KTTB)');
+const tieRuleSelect = s => `<label>${L('Keuze bij gelijkstand')} <select data-set="tieRule">${TT.TIE_RULES.map(v => `<option value="${v}" ${s.settings.tieRule === v ? 'selected' : ''}>${tieRuleName(v)}</option>`).join('')}</select></label>`;
+const nameList = ids => { const n = ids.map(id => esc(pname(id))); return n.length > 1 ? n.slice(0, -1).join(', ') + L(' en ') + n[n.length - 1] : n.join(''); };
+// Onder de poulestand: welke regel een gelijkstand besliste, en een waarschuwing als er punten ontbreken.
+function tieNotesHtml(st) {
+  if (!st.complete) return '';
+  const why = { 'h2h-mp': L('beslist op onderlinge matchpunten'), 'h2h-sets': L('beslist op onderlinge sets'), 'h2h-points': L('beslist op onderlinge punten'),
+    'all-sets': L('beslist op setsaldo over alle poulewedstrijden'), 'all-points': L('beslist op puntensaldo over alle poulewedstrijden'),
+    'lot': L('geen verschil: volgorde van het poulenummer (loting)') };
+  const lines = st.notes.map(n => {
+    if (n.by !== 'missing') return `<div>${L('Gelijkstand {0}: {1}.', nameList(n.ids), why[n.by])}</div>`;
+    const ms = n.matches.map(id => state.matches.find(m => m.id === id)).map(m => `${matchNrs(m)} (${esc(pname(m.p1))} – ${esc(pname(m.p2))})`);
+    return `<div class="notice err">⚠ ${L('Gelijkstand {0} moet op punten beslist worden, maar bij deze wedstrijden staat enkel de setscore: {1}. Vul de punten per set in; tot dan is de volgorde onbeslist (?).', nameList(n.ids), ms.join(', '))}</div>`;
+  });
+  return `<div class="tienotes"><div>${L('Keuze bij gelijkstand')}: ${tieRuleName(st.rule)}</div>${lines.join('')}</div>`;
+}
 function viewPoules() {
   const s = state;
   if (s.stage === 'draw') {
@@ -1419,7 +1505,7 @@ function viewPoules() {
     return h + '</div>';
   }
   let h = `<div class="row noprint" style="margin-bottom:14px"><button data-action="print">🖨 ${L('Afdrukken (reserve op papier)')}</button><button data-action="slips-poules">🖨 ${L('Wedstrijdbriefjes poules')}</button>
-    <span class="muted small">${L('Blauwe rijen gaan door naar de hoofdtabel. Rangschikking: matchpunten (winst 2, verlies 1, forfait 0), daarna onderling resultaat.')}</span></div><div class="grid">`;
+    <span class="muted small">${s.settings.tieRule === 'all' ? L('Blauwe rijen gaan door naar de hoofdtabel. Rangschikking: matchpunten (winst 2, verlies 1, forfait 0), daarna setsaldo en puntensaldo over alle poulewedstrijden, daarna onderling resultaat.') : L('Blauwe rijen gaan door naar de hoofdtabel. Rangschikking: matchpunten (winst 2, verlies 1, forfait 0), daarna onderling resultaat.')}</span></div><div class="grid">`;
   s.poules.forEach(p => {
     const ms = s.matches.filter(m => m.kind === 'poule' && m.poule === p.id);
     const done = ms.filter(TT.isDone).length;
@@ -1484,6 +1570,8 @@ function viewMatches() {
   const s = state, ready = TT.readyMatches(s), free = TT.freeTables(s);
   const playing = s.matches.filter(m => m.table && !TT.isDone(m));
   let h = '';
+  const open = s.poules.filter(p => TT.pouleComplete(s, p.id) && TT.pouleStandings(s, p.id).undecided).map(p => p.id);
+  if (open.length) h += `<div class="notice err">⚠ ${L('Stand nog onbeslist in poule {0}: er ontbreken punten om een gelijkstand te beslissen. Zie het tabblad Poules.', open.join(', '))}</div>`;
   if (s.stage === 'poules' && TT.allPoulesDone(s)) h += `<div class="notice ok">${L('Alle poulewedstrijden zijn gespeeld.')} <button class="primary" data-action="start-ko">${L('Eindrondes aanmaken')} →</button></div>`;
   const pm = TT.podium(s, 'main');
   if (pm) h += `<div class="notice ok champ">🏆 ${L('Clubkampioen: {0}', esc(pname(pm.first)))}</div>`;
@@ -1589,7 +1677,9 @@ function viewBackup() {
     <div class="card"><h2>${L('Instellingen tijdens het tornooi')}</h2><div class="row">
       <label>${L('Aantal tafels')} <input type="number" min="1" max="30" data-set="tables" value="${s.settings.tables}" style="width:70px"></label>
       ${hcSelect(s)}
+      ${tieRuleSelect(s)}
       <label>${L('Naam')} <input data-set="name" value="${esc(tName(s.name))}" style="width:260px"></label></div>
+      <p class="hint">${L('Een andere keuze bij gelijkstand herberekent meteen alle poulestanden en de plaatsen in de eindrondes. Staat daardoor iemand anders in een al gespeelde eindrondewedstrijd, dan wordt de wijziging geweigerd: wis eerst die uitslag.')}</p>
       <p class="hint">${L('Wedstrijdformaat: {0} winnende sets, vanaf halve finale {1} · top {2} door · troosttabel {3}', (s.settings.bestOf + 1) / 2, (s.settings.bestOfFinals + 1) / 2, s.settings.qualifiers, s.settings.consolation ? L('ja') : L('nee'))}</p></div>
     <div class="card"><h2>${L('Tweede scherm')}</h2><p>${L('Open <b>🖥 Scherm</b> (rechtsboven) en sleep dat venster naar de tv of beamer (F11 voor volledig scherm). Het volgt automatisch alle uitslagen die je hier ingeeft.')}</p></div>
     <div class="card"><h2>${L('Nieuw tornooi')}</h2><p class="muted">${L('Sluit het huidige tornooi af en begint opnieuw. Er wordt eerst automatisch een back-up gedownload, en de instellingen blijven behouden.')}</p><button class="danger" data-action="new-tournament">${L('Nieuw tornooi')}</button></div>`;
@@ -1778,10 +1868,16 @@ document.addEventListener('change', e => {
   }
   if (el.dataset.set) {
     const k = el.dataset.set;
+    if (k === 'tieRule' && state.stage === 'knockout' && state.matches.some(m => m.kind !== 'poule' && m.winner && !m.bye)
+      && !confirm(L('Er zijn al eindrondewedstrijden gespeeld. De poulestanden worden herberekend; verandert daardoor wie er in een gespeelde eindrondewedstrijd staat, dan wordt de wijziging geweigerd. Doorgaan?'))) { render(); return; }
     mutate(s => {
       if (k === 'name') s.name = el.value;
       else if (k === 'consolation') s.settings.consolation = el.checked;
       else if (k === 'handicap' || k === 'hcRound') s.settings[k] = el.value;
+      else if (k === 'tieRule') {
+        const changed = TT.setTieRule(s, el.value);
+        if (s.stage !== 'setup') setTimeout(() => toast(changed.length ? L('Poulestanden herberekend. Gewijzigde volgorde in poule {0}.', changed.join(', ')) : L('Poulestanden herberekend. Geen enkele volgorde veranderde.')), 0);
+      }
       else if (k === 'drawTie') {
         s.settings.drawTie = TT.DRAW_TIES.includes(el.value) ? el.value : 'az';
         if (s.stage === 'draw') s.poules = TT.drawPoules(s.players.filter(p => !p.withdrawn), s.settings.pouleSize, false, Math.random, s.settings.drawTie);

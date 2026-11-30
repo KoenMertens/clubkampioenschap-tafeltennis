@@ -23,6 +23,8 @@ nav button:hover{color:#fff}
 /* vermelding van de maker (MKict), ook op afdrukken */
 .credit{max-width:1400px;margin:0 auto;padding:4px 16px 18px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 14px;font-size:13px;color:var(--muted)}
 .credit .sep{opacity:.5}
+.credit .disclaimer{flex-basis:100%;text-align:center;font-size:11px;opacity:.85}
+.slip-credit .disclaimer{display:block;font-size:9px}
 .credit a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
 .credit a:hover{color:var(--ink)}
 .credit img{height:30px;width:auto;display:block}
@@ -218,6 +220,7 @@ const I18N_TABLE = {
   "Taal": ["Langue", "Language"],
   "Les nodig? Bezoek {0}": ["Besoin de cours ? Visitez {0}", "Looking for lessons? Visit {0}"],
   "Les nodig? Bezoek capatt.be": ["Besoin de cours ? Visitez capatt.be", "Looking for lessons? Visit capatt.be"],
+  "Geen garantie op de juistheid: MKict is niet verantwoordelijk voor uitslagen, standen of andere resultaten uit deze app. De tornooileiding kijkt ze zelf na en blijft eindverantwoordelijk.": ["Aucune garantie d’exactitude : MKict n’est pas responsable des résultats, classements ou autres données issus de cette application. La direction du tournoi les vérifie elle-même et reste seule responsable.", "No guarantee of accuracy: MKict is not responsible for results, standings or any other output of this app. The tournament organisers check them themselves and remain fully responsible."],
   "Gemaakt door MKict": ["Réalisé par MKict", "Made by MKict"],
   "Gemaakt door {0}": ["Réalisé par {0}", "Made by {0}"],
   "Spelers": ["Joueurs", "Players"],
@@ -1156,8 +1159,10 @@ const langSelect = () => `<label>${L('Taal')} <select data-lang>${Object.entries
 const MAKER_URL = 'https://mkict.be';
 // Trainer van de club (lessen), met logo capatt-logo.png; staat in de voettekst, niet op afdrukken.
 const TRAINER_URL = 'https://www.capatt.be/';
-const footerHtml = () => `<footer class="credit"><a href="${MAKER_URL}" target="_blank" rel="noopener"><img src="${isDisplay() ? 'mkict-logo-wit.png' : 'mkict-logo.png'}" alt="MKict" onerror="this.remove()"><span>${L('Gemaakt door {0}', '<b>MKict</b>')}<span class="url"> · mkict.be</span></span></a><span class="sep noprint">·</span><a class="noprint trainer" href="${TRAINER_URL}" target="_blank" rel="noopener"><img src="capatt-logo.png" alt="capatt" onerror="this.remove()"><span>${L('Les nodig? Bezoek {0}', '<b>capatt.be</b>')}</span></a></footer>`;
-const printFooter = () => `<div class="slip-credit"><img src="mkict-logo.png" alt="" onerror="this.remove()">${L('Gemaakt door {0}', 'MKict')} · mkict.be</div>`;
+// Disclaimer (op vraag van Koen): de maker is niet verantwoordelijk voor wat de app berekent.
+const DISCLAIMER = () => L('Geen garantie op de juistheid: MKict is niet verantwoordelijk voor uitslagen, standen of andere resultaten uit deze app. De tornooileiding kijkt ze zelf na en blijft eindverantwoordelijk.');
+const footerHtml = () => `<footer class="credit"><a href="${MAKER_URL}" target="_blank" rel="noopener"><img src="${isDisplay() ? 'mkict-logo-wit.png' : 'mkict-logo.png'}" alt="MKict" onerror="this.remove()"><span>${L('Gemaakt door {0}', '<b>MKict</b>')}<span class="url"> · mkict.be</span></span></a><span class="sep noprint">·</span><a class="noprint trainer" href="${TRAINER_URL}" target="_blank" rel="noopener"><img src="capatt-logo.png" alt="capatt" onerror="this.remove()"><span>${L('Les nodig? Bezoek {0}', '<b>capatt.be</b>')}</span></a><span class="disclaimer">${DISCLAIMER()}</span></footer>`;
+const printFooter = () => `<div class="slip-credit"><img src="mkict-logo.png" alt="" onerror="this.remove()">${L('Gemaakt door {0}', 'MKict')} · mkict.be<span class="disclaimer">${DISCLAIMER()}</span></div>`;
 let tab = 'spelers', drawSel = null;
 const isDisplay = () => location.hash === '#scherm';
 

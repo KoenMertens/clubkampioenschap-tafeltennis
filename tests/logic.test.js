@@ -167,6 +167,29 @@ for (let n = 3; n <= 60; n++) {
     assert.strictEqual(t.ids(), rule === 'h2h' ? 'BACD' : 'ACBD');
     assert(!t.s.matches.some(m => m.kind === 'main' && (m.p1 === '?A:1' || m.p2 === '?A:1')));
   }
+  // Keuze wijzigen tijdens het tornooi: herberekenen, ook de eindrondes; geweigerd als een gespeelde
+  // eindrondewedstrijd zou veranderen.
+  {
+    const t = martin('h2h');
+    TT.startKnockout(t.s);
+    const inMain = () => t.s.matches.filter(m => m.kind === 'main').flatMap(m => [m.p1, m.p2]).filter(p => p && p !== 'BYE' && !TT.isToken(p)).sort().join('');
+    assert.strictEqual(inMain(), 'AB');                        // top 2 KTTB: B, A
+    assert.deepStrictEqual(TT.setTieRule(t.s, 'all'), ['A']);
+    assert.strictEqual(t.s.settings.tieRule, 'all');
+    assert.strictEqual(inMain(), 'AC');                        // top 2 alle wedstrijden: A, C
+    assert.deepStrictEqual(TT.setTieRule(t.s, 'all'), []);     // niets veranderd
+    const km = t.s.matches.find(m => m.kind === 'main' && TT.isPlayable(m));
+    TT.setResult(t.s, km.id, { sets: [[11, 5], [11, 5], [11, 5]].slice(0, Math.ceil(km.bo / 2)) });
+    assert.throws(() => TT.setTieRule(t.s, 'h2h'), /eindrondewedstrijd/);
+  }
+  // Tijdens de poules: enkel herberekenen
+  {
+    const t = martin('h2h');
+    assert.deepStrictEqual(TT.setTieRule(t.s, 'all'), ['A']);
+    assert.strictEqual(t.ids(), 'ACBD');
+    TT.setTieRule(t.s, 'onzin');
+    assert.strictEqual(t.s.settings.tieRule, 'h2h');
+  }
   // Wordt de gelijkstand al op sets beslist, dan zijn ontbrekende punten geen probleem.
   {
     const t = mk('h2h');

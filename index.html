@@ -35,7 +35,7 @@ main{padding:16px;max-width:1400px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
 .card h2{margin:0 0 10px;font-size:17px}
 .card h3{margin:0 0 8px;font-size:15px}
-.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(400px,1fr))}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(400px,100%),1fr))}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .muted{color:var(--muted)}
 .small{font-size:13px}
@@ -47,7 +47,9 @@ button.sm{padding:3px 8px;font-size:13px}
 button:disabled{opacity:.45;cursor:not-allowed}
 input,select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
 textarea{width:100%;min-height:120px}
-label{display:inline-flex;gap:6px;align-items:center}
+label{display:inline-flex;gap:6px;align-items:center;max-width:100%;min-width:0}
+select,input,textarea{max-width:100%;min-width:0}
+@media (max-width:600px){.club-list{columns:auto}td:not(.num){white-space:normal;overflow-wrap:anywhere}th{letter-spacing:0;font-size:11px;text-transform:none}table.pb th,table.pb td{padding-left:2px;padding-right:2px}.disp-grid{grid-template-columns:1fr!important}.disp-head{flex-wrap:wrap;gap:6px 14px}.disp-head h1{min-width:0;overflow-wrap:anywhere}}   /* smalle gsm: één kolom die verticaal scrolt, niets steekt opzij uit */
 table{border-collapse:collapse;width:100%}
 th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}
 th{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
@@ -1700,16 +1702,16 @@ function renderDisplay() {
   const pm = TT.podium(s, 'main');
   if (pm) h += `<div class="card" style="text-align:center"><div style="font-size:48px">🏆 ${esc(pname(pm.first))}</div><div class="muted">${L('Clubkampioen')} · ${L('2de: {0}', esc(pname(pm.second)))}${pm.third.length ? ' · ' + L('3de: {0}', pm.third.map(x => esc(pname(x))).join(L(' en '))) : ''}</div></div>`;
   if (playing.length || next.length) {
-    h += `<div class="grid" style="grid-template-columns:2fr 1fr"><div class="card"><h2>${L('Nu aan tafel')}</h2><div class="tables">${playing.map(m => `<div class="tbl busy"><div class="tno">${L('Tafel {0}', m.table)}</div><div class="vs">${esc(pname(m.p1))}<br>${esc(pname(m.p2))}</div><div class="muted small">${mLabel(m)}</div>${extraInfo(m)}</div>`).join('') || '<p class="muted">–</p>'}</div></div>
+    h += `<div class="grid disp-grid" style="grid-template-columns:2fr 1fr"><div class="card"><h2>${L('Nu aan tafel')}</h2><div class="tables">${playing.map(m => `<div class="tbl busy"><div class="tno">${L('Tafel {0}', m.table)}</div><div class="vs">${esc(pname(m.p1))}<br>${esc(pname(m.p2))}</div><div class="muted small">${mLabel(m)}</div>${extraInfo(m)}</div>`).join('') || '<p class="muted">–</p>'}</div></div>
       <div class="card"><h2>${L('Volgende')}</h2>${next.map(m => `<div class="match"><div class="names">${esc(pname(m.p1))} – ${esc(pname(m.p2))}<div class="muted small">${mLabel(m)}</div></div></div>`).join('') || '<p class="muted">–</p>'}</div></div>`;
   }
   if (s.stage === 'knockout') {
-    if (!TT.allPoulesDone(s)) h += `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(420px,1fr))">${s.poules.filter(p => !TT.pouleComplete(s, p.id)).map(p => `<div class="card"><h3>${L('Poule {0}', p.id)}</h3>${standingTable(p.id, true)}</div>`).join('')}</div>`;
+    if (!TT.allPoulesDone(s)) h += `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr))">${s.poules.filter(p => !TT.pouleComplete(s, p.id)).map(p => `<div class="card"><h3>${L('Poule {0}', p.id)}</h3>${standingTable(p.id, true)}</div>`).join('')}</div>`;
     h += `<div class="card"><h2>${L('Hoofdtabel')}</h2>${bracketHtml('main', false, true)}</div>`;
     if (s.matches.some(m => m.kind === 'cons')) h += `<div class="card"><h2>${L('Troosttabel')}</h2>${bracketHtml('cons', false, true)}</div>`;
     h += rankingHtml();
   } else if (s.poules.length) {
-    h += `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(420px,1fr))">${s.poules.map(p => `<div class="card"><h3>${L('Poule {0}', p.id)}</h3>${standingTable(p.id, true)}</div>`).join('')}</div>`;
+    h += `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr))">${s.poules.map(p => `<div class="card"><h3>${L('Poule {0}', p.id)}</h3>${standingTable(p.id, true)}</div>`).join('')}</div>`;
   } else h += `<div class="card"><p class="muted">${L('Het tornooi start binnenkort.')}</p></div>`;
   $app.innerHTML = h + footerHtml();
 }

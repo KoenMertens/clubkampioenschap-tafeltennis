@@ -35,7 +35,7 @@ main{padding:16px;max-width:1400px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
 .card h2{margin:0 0 10px;font-size:17px}
 .card h3{margin:0 0 8px;font-size:15px}
-.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(400px,1fr))}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(400px,100%),1fr))}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .muted{color:var(--muted)}
 .small{font-size:13px}
@@ -47,7 +47,9 @@ button.sm{padding:3px 8px;font-size:13px}
 button:disabled{opacity:.45;cursor:not-allowed}
 input,select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
 textarea{width:100%;min-height:120px}
-label{display:inline-flex;gap:6px;align-items:center}
+label{display:inline-flex;gap:6px;align-items:center;max-width:100%;min-width:0}
+select,input,textarea{max-width:100%;min-width:0}
+@media (max-width:600px){.club-list{columns:auto}td:not(.num){white-space:normal;overflow-wrap:anywhere}th{letter-spacing:0;font-size:11px;text-transform:none}table.pb th,table.pb td{padding-left:2px;padding-right:2px}.disp-grid{grid-template-columns:1fr!important}.disp-head{flex-wrap:wrap;gap:6px 14px}.disp-head h1{min-width:0;overflow-wrap:anywhere}}   /* smalle gsm: één kolom die verticaal scrolt, niets steekt opzij uit */
 table{border-collapse:collapse;width:100%}
 th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}
 th{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
@@ -308,6 +310,7 @@ const I18N_TABLE = {
   "forfait": ["forfait", "walkover"],
   "Wijzig": ["Modifier", "Edit"],
   "Uitslag": ["Résultat", "Result"],
+  "Poule {0}: gelijkstand op punten. Vul de punten per set in bij {1}.": ["Poule {0} : égalité aux points. Saisissez les points par manche pour {1}.", "Group {0}: tie on points. Enter the points per game for {1}."],
   "Keuze bij gelijkstand": ["Choix en cas d’égalité", "Tiebreak rule"],
   "Onderlinge wedstrijden (KTTB)": ["Matchs entre eux (FRBTT)", "Head-to-head matches (KTTB)"],
   "Alle wedstrijden": ["Tous les matchs", "All matches"],
@@ -649,9 +652,9 @@ const TT = (() => {
   //    geëindigde spelers: matchpunten, setverhouding, puntenverhouding. Valt de groep uiteen, dan
   //    begint het opnieuw bij de overblijvende spelers (bij 2 spelers beslist dus hun onderlinge
   //    wedstrijd).
-  //  - 'all' (alle wedstrijden): setsaldo (gewonnen min verloren sets) over alle poulewedstrijden,
-  //    dan puntensaldo over alle poulewedstrijden, dan de onderlinge wedstrijd(en) tussen de
-  //    overblijvende spelers.
+  //  - 'all' (alle wedstrijden): bij 2 gelijke spelers hun onderlinge wedstrijd; bij 3 of meer
+  //    setsaldo (gewonnen min verloren sets) over alle poulewedstrijden, dan puntensaldo over alle
+  //    poulewedstrijden, en voor de overblijvende spelers opnieuw (2 over = onderlinge wedstrijd).
   // Daarna de loting: het poulenummer (tiebreak). Moet de stand op punten beslist worden en
   // ontbreken er punten (enkel setscore ingegeven), dan blijft die groep 'onbeslist' en wordt
   // gemeld welke wedstrijden nog punten nodig hebben.
@@ -664,7 +667,12 @@ const TT = (() => {
     const split = (g, by, groups) => { notes.push({ ids: g.slice(), by }); return groups.flatMap(x => tie(x)); };
     function tie(g) {
       if (g.length <= 1) return g.slice();
-      const crits = rule === 'all'
+      // Alle wedstrijden: bij 2 gelijke spelers beslist eerst hun onderlinge wedstrijd (vraag van
+      // Koen, 2026-12-03); bij 3 of meer eerst set- en puntensaldo, en blijven er 2 over, dan hun
+      // onderlinge wedstrijd.
+      const crits = rule === 'all' && g.length === 2
+        ? [['h2h-mp', null, null], ['all-sets', x => total[x].sw - total[x].sl, null], ['all-points', x => total[x].pw - total[x].pl, involving(g)]]
+        : rule === 'all'
         ? [['all-sets', x => total[x].sw - total[x].sl, null], ['all-points', x => total[x].pw - total[x].pl, involving(g)], ['h2h-mp', null, null]]
         : [['h2h-mp', null, null], ['h2h-sets', null, null], ['h2h-points', null, among(g)]];
       const h2h = statsFor(g, among(g));
@@ -1166,6 +1174,15 @@ const printFooter = () => `<div class="slip-credit"><img src="mkict-logo.png" al
 let tab = 'spelers', drawSel = null;
 const isDisplay = () => location.hash === '#scherm';
 
+// Na een poule-uitslag: is de poule klaar maar moet een gelijkstand op punten beslist worden en
+// ontbreken die, dan meteen melden welke wedstrijden nog de punten per set nodig hebben.
+function needPointsToast(id) {
+  const m = state.matches.find(x => x.id === id);
+  if (!m || m.kind !== 'poule' || !TT.pouleComplete(state, m.poule)) return;
+  const st = TT.pouleStandings(state, m.poule);
+  const miss = st.notes.filter(n => n.by === 'missing').flatMap(n => n.matches).map(mid => state.matches.find(x => x.id === mid));
+  if (miss.length) toast(L('Poule {0}: gelijkstand op punten. Vul de punten per set in bij {1}.', m.poule, miss.map(x => `${matchNrs(x)} ${pname(x.p1)} – ${pname(x.p2)}`).join(', ')), true);
+}
 function toast(msg, bad) {
   const d = document.createElement('div');
   d.textContent = msg;
@@ -1700,16 +1717,16 @@ function renderDisplay() {
   const pm = TT.podium(s, 'main');
   if (pm) h += `<div class="card" style="text-align:center"><div style="font-size:48px">🏆 ${esc(pname(pm.first))}</div><div class="muted">${L('Clubkampioen')} · ${L('2de: {0}', esc(pname(pm.second)))}${pm.third.length ? ' · ' + L('3de: {0}', pm.third.map(x => esc(pname(x))).join(L(' en '))) : ''}</div></div>`;
   if (playing.length || next.length) {
-    h += `<div class="grid" style="grid-template-columns:2fr 1fr"><div class="card"><h2>${L('Nu aan tafel')}</h2><div class="tables">${playing.map(m => `<div class="tbl busy"><div class="tno">${L('Tafel {0}', m.table)}</div><div class="vs">${esc(pname(m.p1))}<br>${esc(pname(m.p2))}</div><div class="muted small">${mLabel(m)}</div>${extraInfo(m)}</div>`).join('') || '<p class="muted">–</p>'}</div></div>
+    h += `<div class="grid disp-grid" style="grid-template-columns:2fr 1fr"><div class="card"><h2>${L('Nu aan tafel')}</h2><div class="tables">${playing.map(m => `<div class="tbl busy"><div class="tno">${L('Tafel {0}', m.table)}</div><div class="vs">${esc(pname(m.p1))}<br>${esc(pname(m.p2))}</div><div class="muted small">${mLabel(m)}</div>${extraInfo(m)}</div>`).join('') || '<p class="muted">–</p>'}</div></div>
       <div class="card"><h2>${L('Volgende')}</h2>${next.map(m => `<div class="match"><div class="names">${esc(pname(m.p1))} – ${esc(pname(m.p2))}<div class="muted small">${mLabel(m)}</div></div></div>`).join('') || '<p class="muted">–</p>'}</div></div>`;
   }
   if (s.stage === 'knockout') {
-    if (!TT.allPoulesDone(s)) h += `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(420px,1fr))">${s.poules.filter(p => !TT.pouleComplete(s, p.id)).map(p => `<div class="card"><h3>${L('Poule {0}', p.id)}</h3>${standingTable(p.id, true)}</div>`).join('')}</div>`;
+    if (!TT.allPoulesDone(s)) h += `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr))">${s.poules.filter(p => !TT.pouleComplete(s, p.id)).map(p => `<div class="card"><h3>${L('Poule {0}', p.id)}</h3>${standingTable(p.id, true)}</div>`).join('')}</div>`;
     h += `<div class="card"><h2>${L('Hoofdtabel')}</h2>${bracketHtml('main', false, true)}</div>`;
     if (s.matches.some(m => m.kind === 'cons')) h += `<div class="card"><h2>${L('Troosttabel')}</h2>${bracketHtml('cons', false, true)}</div>`;
     h += rankingHtml();
   } else if (s.poules.length) {
-    h += `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(420px,1fr))">${s.poules.map(p => `<div class="card"><h3>${L('Poule {0}', p.id)}</h3>${standingTable(p.id, true)}</div>`).join('')}</div>`;
+    h += `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr))">${s.poules.map(p => `<div class="card"><h3>${L('Poule {0}', p.id)}</h3>${standingTable(p.id, true)}</div>`).join('')}</div>`;
   } else h += `<div class="card"><p class="muted">${L('Het tornooi start binnenkort.')}</p></div>`;
   $app.innerHTML = h + footerHtml();
 }
@@ -1802,7 +1819,7 @@ document.addEventListener('submit', e => {
     }
     const chk = TT.checkSets(sets.map(x => x.slice()), bo, tgh, tgf.lead);
     if (!chk.ok) { document.getElementById('scoreErr').textContent = chk.error; return; }
-    if (mutate(s => TT.setResult(s, id, { sets }))) closeModal();
+    if (mutate(s => TT.setResult(s, id, { sets }))) { closeModal(); needPointsToast(id); }
   }
 });
 document.addEventListener('click', e => {
@@ -1837,8 +1854,8 @@ document.addEventListener('click', e => {
     case 'start-poules': mutate(s => TT.startPoules(s)); tab = 'wedstrijden'; render(); break;
     case 'withdraw': if (confirm(L('{0} afmelden? Alle resterende poulewedstrijden worden forfait.', pname(id)))) mutate(s => TT.withdraw(s, id)); break;
     case 'score': openScore(id); break;
-    case 'quick-score': if (mutate(s => TT.setResult(s, id, { score: [+el.dataset.a, +el.dataset.b] }))) closeModal(); break;
-    case 'wo': if (mutate(s => TT.setResult(s, id, { wo: +el.dataset.wo }))) closeModal(); break;
+    case 'quick-score': if (mutate(s => TT.setResult(s, id, { score: [+el.dataset.a, +el.dataset.b] }))) { closeModal(); needPointsToast(id); } break;
+    case 'wo': if (mutate(s => TT.setResult(s, id, { wo: +el.dataset.wo }))) { closeModal(); needPointsToast(id); } break;
     case 'clear-score': if (mutate(s => TT.clearResult(s, id))) closeModal(); break;
     case 'auto': mutate(s => TT.autoAssign(s)); break;
     case 'unassign': mutate(s => { const m = s.matches.find(x => x.id === id); m.table = null; m.started = null; m.ump = null; }); break;

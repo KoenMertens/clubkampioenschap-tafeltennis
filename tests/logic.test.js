@@ -204,9 +204,21 @@ for (let n = 3; n <= 60; n++) {
     const t = mk('all');
     t.res('A', 'B', [[11, 9], [9, 11], [11, 9]]); t.res('B', 'C', [[11, 5], [5, 11], [11, 5]]); t.res('C', 'A', [[11, 8], [8, 11], [11, 8]]);
     t.res('A', 'D', [[11, 1], [1, 11], [11, 1]]); t.res('B', 'D', [[11, 9], [11, 9]]); t.res('C', 'D', [[11, 5], [11, 5]]);
-    // setsaldo: A +1, B +2, C +2 -> A laatst; B en C: puntensaldo B 78-70 (+8), C 73-64 (+9) -> C voor B, ook al won B onderling
-    assert.strictEqual(t.ids(), 'CBAD');
-    assert.deepStrictEqual(t.st().notes.map(n => n.by), ['all-sets', 'all-points']);
+    // setsaldo: A +1, B +2, C +2 -> A laatst; B en C blijven over -> hun onderlinge wedstrijd (B won),
+    // ook al heeft C het betere puntensaldo (+9 tegen +8)
+    assert.strictEqual(t.ids(), 'BCAD');
+    assert.deepStrictEqual(t.st().notes.map(n => n.by), ['all-sets', 'h2h-mp']);
+  }
+  // Alle wedstrijden, 2 gelijke spelers: meteen hun onderlinge wedstrijd, ook als het saldo anders zou beslissen.
+  {
+    const t = mk('all');
+    t.res('B', 'A', [[11, 9], [11, 9]]);                          // B wint nipt van A
+    t.res('A', 'C', [[11, 0], [11, 0]]); t.res('A', 'D', [[11, 0], [11, 0]]);   // A groot saldo
+    t.res('B', 'D', [[11, 9], [9, 11], [11, 9]]); t.res('C', 'B', [[11, 9], [11, 9]]);
+    t.res('D', 'C', [[11, 9], [11, 9]]);
+    // A en B 2 winst; A setsaldo +3, B +1, maar B won onderling -> B eerst
+    assert.strictEqual(t.ids().slice(0, 2), 'BA');
+    assert.strictEqual(t.st().notes[0].by, 'h2h-mp');
   }
   // Alle wedstrijden, 2 overblijvende spelers met gelijk set- en puntensaldo: hun onderlinge wedstrijd.
   {

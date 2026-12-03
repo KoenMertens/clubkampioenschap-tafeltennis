@@ -125,6 +125,16 @@ table.pb{font-size:14px}table.pb th,table.pb td{padding-left:3px;padding-right:3
 .sets input{width:110px}
 .err{color:var(--bad);min-height:20px;margin:6px 0}
 .hint{font-size:12px;color:var(--muted)}
+/* uitleg voor nieuwe bezoekers: bovenaan Spelers (tot "Verberg") en via de ?-knop in de kop */
+.intro{border-color:var(--accent);background:#f7faff}
+.intro .intro-head{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.intro .intro-head h2{margin:0}
+.intro ol{margin:10px 0 8px;padding-left:22px}
+.intro li{margin:0 0 6px}
+.intro p{margin:6px 0 0}
+.intro a{color:var(--accent);overflow-wrap:anywhere}
+.modal .intro{border:0;background:none;padding:0;margin:0}
+.help-btn{font-weight:700;min-width:30px;border-radius:50%}
 /* display mode */
 body.display{background:#0f1522;color:#eef2f8;font-size:20px}
 body.display header,body.display nav{display:none}
@@ -178,6 +188,7 @@ body.display .pill{background:#26324a;color:#c3cde0}
   <h1 id="title">Clubkampioenschap</h1>
   <nav id="nav"></nav>
   <div class="hdr-right">
+    <button class="sm help-btn" data-action="help" title="Uitleg" aria-label="Uitleg" data-i18n-title="Hoe werkt het?">?</button>
     <select class="sm" data-lang id="hdrLang" title="Taal · Langue · Language" aria-label="Taal · Langue · Language"><option value="nl">NL</option><option value="fr">FR</option><option value="en">EN</option></select>
     <button class="sm" data-action="new-tournament" data-i18n="＋ Nieuw tornooi" data-i18n-title="Begin een nieuw tornooi">＋ Nieuw tornooi</button>
     <button class="sm" data-action="undo" id="undoBtn" data-i18n="↶ Ongedaan maken" data-i18n-title="Laatste wijziging ongedaan maken">↶ Ongedaan maken</button>
@@ -448,7 +459,19 @@ const I18N_TABLE = {
   "↶ Ongedaan maken": ["↶ Annuler", "↶ Undo"],
   "Laatste wijziging ongedaan maken": ["Annuler la dernière modification", "Undo the last change"],
   "🖥 Scherm": ["🖥 Écran", "🖥 Screen"],
-  "Open een tweede venster voor tv/beamer": ["Ouvrir une deuxième fenêtre pour la TV/le projecteur", "Open a second window for TV/projector"]
+  "Open een tweede venster voor tv/beamer": ["Ouvrir une deuxième fenêtre pour la TV/le projecteur", "Open a second window for TV/projector"],
+  "Hoe werkt het?": ["Comment ça marche ?", "How does it work?"],
+  "Welkom! Zo werkt het in 3 stappen": ["Bienvenue ! Voici comment ça marche, en 3 étapes", "Welcome! Here is how it works, in 3 steps"],
+  "vink clubleden aan of typ namen met hun klassement.": ["cochez des membres du club ou tapez les noms avec leur classement.", "tick club members or type names with their ranking."],
+  "Poules loten": ["Tirer les poules", "Draw the groups"],
+  "klik op \"{0}\". De app verdeelt de spelers op klassement over de poules; wisselen kan nog door twee spelers aan te klikken.": ["cliquez sur « {0} ». L’application répartit les joueurs dans les poules selon leur classement ; vous pouvez encore échanger deux joueurs en cliquant dessus.", "click \"{0}\". The app spreads the players over the groups by ranking; you can still swap two players by clicking them."],
+  "Uitslagen invullen": ["Encoder les résultats", "Enter the results"],
+  "bij \"{0}\" vul je de vrije tafels en geef je de uitslagen in. Standen en eindrondes volgen vanzelf.": ["dans « {0} », remplissez les tables libres et encodez les résultats. Les classements et la phase finale suivent automatiquement.", "under \"{0}\" you fill the free tables and enter the results. Standings and knockout rounds follow automatically."],
+  "Alles blijft bewaard in deze browser. Download na het tornooi een back-up.": ["Tout reste enregistré dans ce navigateur. Téléchargez une sauvegarde après le tournoi.", "Everything is kept in this browser. Download a backup after the tournament."],
+  "Speelt jouw club met andere keuzes, een andere loting of andere beslissingen (bv. bij gelijkstand)? Bezorg ze ons, dan werken we ze in: {0}": ["Votre club utilise d’autres choix, un autre tirage ou d’autres décisions (p. ex. en cas d’égalité) ? Envoyez-les-nous, nous les intégrerons : {0}", "Does your club use other choices, another draw or other decisions (e.g. for ties)? Send them to us and we will build them in: {0}"],
+  "Verberg": ["Masquer", "Hide"],
+  "Sluiten": ["Fermer", "Close"],
+  "Je vindt deze uitleg altijd terug via de knop ? bovenaan.": ["Vous retrouvez toujours cette explication via le bouton ? en haut.", "You can always find this explanation again with the ? button at the top."]
 };
 const I18N = { fr: {}, en: {} };
 Object.entries(I18N_TABLE).forEach(([nl, [fr, en]]) => { I18N.fr[nl] = fr; I18N.en[nl] = en; });
@@ -1165,6 +1188,21 @@ function applyLang() {
 const langSelect = () => `<label>${L('Taal')} <select data-lang>${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
 // Maker van de app: MKict (https://mkict.be). Logo mkict-logo.png (op het donkere tv-scherm mkict-logo-wit.png); verdwijnt als het niet laadt.
 const MAKER_URL = 'https://mkict.be';
+// Contactadres voor clubs die andere keuzes, lotingen of beslissingen willen laten inwerken (op vraag van Koen).
+const MAKER_MAIL = 'info@mkict.be';
+// Uitleg voor nieuwe bezoekers: bovenaan Spelers tot iemand op "Verberg" klikt (onthouden in localStorage), en altijd via ? in de kop.
+const IKEY = 'tt-intro-hidden';
+let introHidden = false;
+try { introHidden = localStorage.getItem(IKEY) === '1'; } catch (e) {}
+const introHtml = inModal => `<div class="${inModal ? '' : 'card '}intro noprint"><div class="intro-head"><h2>👋 ${L('Welkom! Zo werkt het in 3 stappen')}</h2>
+  ${inModal ? '' : `<button class="sm" data-action="intro-hide">${L('Verberg')}</button>`}</div>
+  <ol><li><b>${L('Spelers toevoegen')}</b>: ${L('vink clubleden aan of typ namen met hun klassement.')}</li>
+  <li><b>${L('Poules loten')}</b>: ${L('klik op "{0}". De app verdeelt de spelers op klassement over de poules; wisselen kan nog door twee spelers aan te klikken.', L('Loting maken'))}</li>
+  <li><b>${L('Uitslagen invullen')}</b>: ${L('bij "{0}" vul je de vrije tafels en geef je de uitslagen in. Standen en eindrondes volgen vanzelf.', L('Wedstrijden & tafels'))}</li></ol>
+  <p class="small">${L('Alles blijft bewaard in deze browser. Download na het tornooi een back-up.')}</p>
+  <p class="small">💡 ${L('Speelt jouw club met andere keuzes, een andere loting of andere beslissingen (bv. bij gelijkstand)? Bezorg ze ons, dan werken we ze in: {0}', `<a href="mailto:${MAKER_MAIL}">${MAKER_MAIL}</a>`)}</p>
+  ${inModal ? `<div class="row" style="margin-top:12px"><button class="primary" data-action="close-modal">${L('Sluiten')}</button></div>` : `<p class="hint">${L('Je vindt deze uitleg altijd terug via de knop ? bovenaan.')}</p>`}</div>`;
+const openHelp = () => { $modal.innerHTML = `<div class="modal-bg" data-action="close-modal"><div class="modal" role="dialog" aria-label="${L('Hoe werkt het?')}">${introHtml(true)}</div></div>`; };
 // Trainer van de club (lessen), met logo capatt-logo.png; staat in de voettekst, niet op afdrukken.
 const TRAINER_URL = 'https://www.capatt.be/';
 // Disclaimer (op vraag van Koen): de maker is niet verantwoordelijk voor wat de app berekent.
@@ -1418,6 +1456,7 @@ function viewPlayers() {
   const s = state, setup = s.stage === 'setup';
   const active = s.players.filter(p => !p.withdrawn).length;
   let h = setup && photoOk ? `<div class="hero noprint"><img class="photo" src="${photoLocal ? 'clubfoto.jpg' : CLUB_PHOTO}" alt="TTC Sterke Stut" onerror="if(photoLocal){photoLocal=false;this.src=CLUB_PHOTO}else{photoOk=false;this.parentNode.remove()}">${logoOk ? `<img class="logo" src="${CLUB_LOGO}" alt="" onerror="logoOk=false;this.remove()">` : ''}<div>${esc(tName(s.name))} <a href="https://www.sterkestut.be/" target="_blank" rel="noopener">TTC Sterke Stut · sterkestut.be</a></div></div>` : '';
+  if (!introHidden) h = introHtml(false) + h;
   if (s.stage === 'poules') {
     const min = Math.min(...s.poules.map(p => p.players.length)), def = s.poules.find(p => p.players.length === min).id;
     h += `<div class="card" id="laatkomer" style="border-color:var(--accent)"><h2>＋ ${L('Laatkomer toevoegen')}</h2><form data-form="late" class="row"><input name="name" placeholder="${L('Familienaam Voornaam')}" required style="width:240px" autocomplete="off"> ${rankSelect('rank', '')}
@@ -1838,6 +1877,8 @@ document.addEventListener('click', e => {
   switch (a) {
     case 'tab': tab = el.dataset.tab; drawSel = null; render(); window.scrollTo(0, 0); break;
     case 'undo': if (history.length) { state = JSON.parse(history.pop()); persist(); render(); toast(L('Ongedaan gemaakt')); } break;
+    case 'help': openHelp(); break;
+    case 'intro-hide': introHidden = true; try { localStorage.setItem(IKEY, '1'); } catch (e) {} render(); toast(L('Je vindt deze uitleg altijd terug via de knop ? bovenaan.')); break;
     case 'open-display': window.open(location.pathname + '#scherm', 'tt-scherm'); break;
     case 'del-player': mutate(s => { s.players = s.players.filter(p => p.id !== id); }); break;
     case 'draw': mutate(s => { s.poules = TT.drawPoules(s.players.filter(p => !p.withdrawn), s.settings.pouleSize, false, Math.random, s.settings.drawTie); s.stage = 'draw'; }); tab = 'poules'; render(); break;

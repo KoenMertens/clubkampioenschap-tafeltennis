@@ -11,6 +11,10 @@ Eén bestand, `index.html`, dat volledig in de browser draait. Geen server, geen
 5. **Eindrondes**: maak de hoofdtabel (top 2 per poule) en de troosttabel aan. Dat kan ook al terwijl er nog poules bezig zijn: de tabel toont dan "1ste poule A" en vult zich vanzelf in zodra een poule klaar is. Iedereen speelt door tot zijn eindplaats vaststaat. Na het aanmaken kun je geen laatkomer meer toevoegen.
 6. **🖥 Scherm**: opent een tweede venster voor tv of beamer dat automatisch meevolgt.
 
+## Uitleg voor nieuwe bezoekers
+
+Bovenaan *Spelers* staat een korte uitleg in 3 stappen, met de vermelding dat clubs andere keuzes, lotingen of beslissingen kunnen aanleveren via info@mkict.be. Met *Verberg* verdwijnt ze (onthouden in de browser, `tt-intro-hidden`); de knop **?** in de kop toont ze altijd opnieuw.
+
 ## Talen
 
 De app bestaat in het Nederlands (standaard), Frans en Engels. Kies de taal rechtsboven (NL / FR / EN) of in *Instellingen & back-up*; de keuze wordt onthouden in de browser. Ook de wedstrijdbriefjes, het pouleblad en het tv-scherm volgen de taal. Een link kan meteen een taal openen: `index.html?lang=fr` of `?lang=en`.

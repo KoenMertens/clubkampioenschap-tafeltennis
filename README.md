@@ -41,6 +41,10 @@ Alle teksten staan in het Nederlands in de code (`L('…')`); de Franse en Engel
 
 Alles wordt automatisch in de browser bewaard (`localStorage`) en overleeft herladen of afsluiten. Via *Instellingen & back-up* download je het hele tornooi als JSON-bestand. Bewaar dat bestand per tornooi als historiek, of laad het op een andere laptop om verder te werken.
 
+### Meerdere tornooien naast elkaar
+
+Elk tornooi heeft een eigen naam en bewaart zijn eigen spelers, uitslagen en historiek. De naam staat in het adres (`index.html?t=Familiedubbel`), in de kop en op de briefjes en het pouleblad. Zonder naam in het adres komt eerst een keuzescherm: een bestaand tornooi openen of een nieuw aanmaken (een naam is verplicht, een bestaande naam wordt geweigerd). Zo kun je op dezelfde laptop twee tornooien tegelijk open hebben, elk in een eigen tabblad; met **📂 Tornooien** wissel je. Wat er al stond van voor deze naamkeuze is het tornooi `Clubkampioenschap`. De taal en de verborgen uitleg gelden voor alle tornooien. `?t=` gaat samen met `?lang=` en `#scherm`.
+
 Let op: werk altijd op dezelfde laptop en in dezelfde browser, en gebruik geen privévenster.
 
 ## Gratis hosten

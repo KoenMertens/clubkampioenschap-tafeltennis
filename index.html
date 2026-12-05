@@ -20,6 +20,11 @@ nav button.active{background:#2d3a52;color:#fff}
 nav button:hover{color:#fff}
 .hdr-right{margin-left:auto;display:flex;gap:6px;align-items:center}
 .hdr-right select{padding:3px 6px;font-size:13px}
+/* keuzescherm (geen tornooi gekozen): enkel de taalkeuze blijft in de kop */
+body.choosing nav,body.choosing .hdr-right button{display:none}
+.t-list{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.t-list a{text-decoration:none;display:inline-flex;gap:10px;align-items:baseline;max-width:100%;overflow-wrap:anywhere}
+.print-title,.slip-t{display:none}
 /* vermelding van de maker (MKict), ook op afdrukken */
 .credit{max-width:1400px;margin:0 auto;padding:4px 16px 18px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 14px;font-size:13px;color:var(--muted)}
 .credit .sep{opacity:.5}
@@ -49,7 +54,7 @@ input,select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--line);
 textarea{width:100%;min-height:120px}
 label{display:inline-flex;gap:6px;align-items:center;max-width:100%;min-width:0}
 select,input,textarea{max-width:100%;min-width:0}
-@media (max-width:600px){.club-list{columns:auto}td:not(.num){white-space:normal;overflow-wrap:anywhere}th{letter-spacing:0;font-size:11px;text-transform:none}table.pb th,table.pb td{padding-left:2px;padding-right:2px}.disp-grid{grid-template-columns:1fr!important}.disp-head{flex-wrap:wrap;gap:6px 14px}.disp-head h1{min-width:0;overflow-wrap:anywhere}}   /* smalle gsm: één kolom die verticaal scrolt, niets steekt opzij uit */
+@media (max-width:600px){.hdr-right{flex-wrap:wrap}.club-list{columns:auto}td:not(.num){white-space:normal;overflow-wrap:anywhere}th{letter-spacing:0;font-size:11px;text-transform:none}table.pb th,table.pb td{padding-left:2px;padding-right:2px}.disp-grid{grid-template-columns:1fr!important}.disp-head{flex-wrap:wrap;gap:6px 14px}.disp-head h1{min-width:0;overflow-wrap:anywhere}}   /* smalle gsm: één kolom die verticaal scrolt, niets steekt opzij uit */
 table{border-collapse:collapse;width:100%}
 th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}
 th{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
@@ -165,6 +170,8 @@ body.display .pill{background:#26324a;color:#c3cde0}
   body.print-slips #slips{display:block;columns:2;column-gap:10px}
   body.print-slips #slips.per-poule{columns:auto}
   .slip-page{break-after:page;color:#000}
+  .print-title{display:block;font-size:18px;font-weight:650;margin:0 0 8px;color:#000}
+  .slip-t{display:block}
   .slip-page:last-child{break-after:auto}
   .slip-page h2{margin:0 0 4px;font-size:20px}
   .slip-who{display:flex;flex-wrap:wrap;gap:4px 18px;margin-bottom:8px;font-size:14px}
@@ -190,6 +197,7 @@ body.display .pill{background:#26324a;color:#c3cde0}
   <div class="hdr-right">
     <button class="sm help-btn" data-action="help" title="Uitleg" aria-label="Uitleg" data-i18n-title="Hoe werkt het?">?</button>
     <select class="sm" data-lang id="hdrLang" title="Taal · Langue · Language" aria-label="Taal · Langue · Language"><option value="nl">NL</option><option value="fr">FR</option><option value="en">EN</option></select>
+    <button class="sm" data-action="switch-tournament" data-i18n="📂 Tornooien" data-i18n-title="Ander tornooi openen of een nieuw aanmaken">📂 Tornooien</button>
     <button class="sm" data-action="new-tournament" data-i18n="＋ Nieuw tornooi" data-i18n-title="Begin een nieuw tornooi">＋ Nieuw tornooi</button>
     <button class="sm" data-action="undo" id="undoBtn" data-i18n="↶ Ongedaan maken" data-i18n-title="Laatste wijziging ongedaan maken">↶ Ongedaan maken</button>
     <button class="sm" data-action="open-display" data-i18n="🖥 Scherm" data-i18n-title="Open een tweede venster voor tv/beamer">🖥 Scherm</button>
@@ -210,6 +218,20 @@ let LANG = 'nl';
 // Vertaaltabel: Nederlandse zin -> [Frans, Engels]
 const I18N_TABLE = {
   "Clubkampioenschap": ["Championnat du club", "Club championship"],
+  "📂 Tornooien": ["📂 Tournois", "📂 Tournaments"],
+  "Ander tornooi openen of een nieuw aanmaken": ["Ouvrir un autre tournoi ou en créer un nouveau", "Open another tournament or create a new one"],
+  "Kies een tornooi": ["Choisissez un tournoi", "Choose a tournament"],
+  "Elk tornooi heeft een eigen naam en bewaart zijn eigen spelers en uitslagen. Zo kun je op dezelfde laptop meerdere tornooien naast elkaar openen, elk in een eigen tabblad.": ["Chaque tournoi a son propre nom et garde ses propres joueurs et résultats. Vous pouvez ainsi ouvrir plusieurs tournois côte à côte sur le même ordinateur, chacun dans son onglet.", "Each tournament has its own name and keeps its own players and results. That way you can open several tournaments side by side on the same laptop, each in its own tab."],
+  "Bestaand tornooi openen": ["Ouvrir un tournoi existant", "Open an existing tournament"],
+  "Nog geen tornooien in deze browser.": ["Pas encore de tournois dans ce navigateur.", "No tournaments in this browser yet."],
+  "{0} spelers": ["{0} joueurs", "{0} players"],
+  "Nieuw tornooi aanmaken": ["Créer un nouveau tournoi", "Create a new tournament"],
+  "Naam van het tornooi": ["Nom du tournoi", "Tournament name"],
+  "bv. Familiedubbel": ["p. ex. Double en famille", "e.g. Family doubles"],
+  "Aanmaken en openen": ["Créer et ouvrir", "Create and open"],
+  "Geef het tornooi een naam.": ["Donnez un nom au tournoi.", "Give the tournament a name."],
+  "Er bestaat al een tornooi met de naam {0}. Kies een andere naam of open het bestaande tornooi.": ["Il existe déjà un tournoi nommé {0}. Choisissez un autre nom ou ouvrez le tournoi existant.", "A tournament named {0} already exists. Choose another name or open the existing tournament."],
+  "Het tornooi {0} bestaat nog niet in deze browser. Maak het hieronder aan of open een ander tornooi.": ["Le tournoi {0} n’existe pas encore dans ce navigateur. Créez-le ci-dessous ou ouvrez un autre tournoi.", "The tournament {0} does not exist in this browser yet. Create it below or open another tournament."],
   "Set {0} is te veel: de wedstrijd was al beslist.": ["La manche {0} est de trop : le match était déjà décidé.", "Game {0} is one too many: the match was already decided."],
   " (doelscores {0} en {1})": [" (scores à atteindre {0} et {1})", " (target scores {0} and {1})"],
   " (tot 11 met 2 verschil; wie {0} voorgift krijgt, heeft minstens {0} punten)": [" (jusqu’à 11 avec 2 points d’écart ; qui reçoit {0} points d’avance a au moins {0} points)", " (to 11 with a 2-point margin; whoever gets a {0}-point head start has at least {0} points)"],
@@ -1124,16 +1146,71 @@ const TT = (() => {
 window.TT = TT;
 
 /* =========================================================================
+   Tornooien: elk tornooi heeft een eigen naam en eigen sleutels in de opslag, zodat meerdere
+   tornooien naast elkaar kunnen bestaan in dezelfde browser. Het tornooi 'Clubkampioenschap'
+   gebruikt de sleutels van vroeger (toen er maar één tornooi was): bestaande data blijft dus
+   gewoon staan en ís dat tornooi. st = localStorage (of een nagemaakte opslag in de tests).
+   ========================================================================= */
+const TS = (() => {
+  const DEFAULT = 'Clubkampioenschap', LEGACY = 'tt-clubkampioenschap-v1', PRE = 'tt-tornooi::', HPRE = 'tt-tornooi-historiek::';
+  const clean = n => String(n ?? '').trim().replace(/\s+/g, ' ').slice(0, 60).trim();
+  const fold = n => clean(n).toLocaleLowerCase('nl');
+  const same = (a, b) => fold(a) === fold(b);
+  const isDefault = n => same(n, DEFAULT);
+  const keys = n => isDefault(n) ? { state: LEGACY, hist: LEGACY + '-historiek' } : { state: PRE + clean(n), hist: HPRE + clean(n) };
+  // Namen van alle bewaarde tornooien: Clubkampioenschap eerst, dan alfabetisch.
+  function names(st) {
+    const out = [];
+    for (let i = 0; i < st.length; i++) {
+      const k = st.key(i);
+      if (k === LEGACY) out.push(DEFAULT);
+      else if (k && k.startsWith(PRE) && clean(k.slice(PRE.length)) === k.slice(PRE.length) && k.length > PRE.length && !isDefault(k.slice(PRE.length))) out.push(k.slice(PRE.length));
+    }
+    return out.sort((a, b) => isDefault(b) - isDefault(a) || a.localeCompare(b, 'nl', { sensitivity: 'base' }));
+  }
+  // De bewaarde schrijfwijze van een naam (hoofdletters tellen niet), of '' als het tornooi niet bestaat.
+  const find = (st, n) => names(st).find(x => same(x, n)) || '';
+  function list(st) {
+    return names(st).map(name => {
+      let players = 0;
+      try { players = (JSON.parse(st.getItem(keys(name).state)).players || []).length; } catch (e) {}
+      return { name, players };
+    });
+  }
+  // Maakt een leeg tornooi aan; weigert een lege of een al bestaande naam (geeft dan 'empty' of 'exists').
+  function create(st, n, fresh) {
+    const name = clean(n);
+    if (!name) return { error: 'empty' };
+    if (find(st, name)) return { error: 'exists', name: find(st, name) };
+    st.setItem(keys(name).state, JSON.stringify(fresh));
+    return { name: isDefault(name) ? DEFAULT : name };
+  }
+  return { DEFAULT, LEGACY, clean, same, isDefault, keys, names, find, list, create };
+})();
+window.TS = TS;
+
+/* =========================================================================
    Opslag
    ========================================================================= */
-const KEY = 'tt-clubkampioenschap-v1', HKEY = KEY + '-historiek';
+// Welk tornooi? ?t=naam in het adres. Zonder naam (of met een naam die hier nog niet bestaat) komt
+// eerst het keuzescherm. Lukt opslaan in de browser niet, dan opent de gevraagde naam gewoon (zoals vroeger, in het geheugen).
+const T_ASKED = (() => { try { return TS.clean(new URLSearchParams(location.search).get('t')); } catch (e) { return ''; } })();
+const storageBroken = () => { try { localStorage.setItem('tt-test', '1'); localStorage.removeItem('tt-test'); return false; } catch (e) { return true; } };
+const TID = (() => {
+  if (!T_ASKED) return '';
+  try { const f = TS.find(localStorage, T_ASKED); if (f) return f; } catch (e) {}
+  return storageBroken() ? T_ASKED : '';
+})();
+const { state: KEY, hist: HKEY } = TS.keys(TID || TS.DEFAULT);
 let state, history = [];
 function load() {
+  if (!TID) return;
   try { state = TT.migrate(JSON.parse(localStorage.getItem(KEY)) || TT.newState()); } catch (e) { state = TT.newState(); }
   try { history = JSON.parse(localStorage.getItem(HKEY)) || []; } catch (e) { history = []; }
 }
 let storageOk = true;
 function persist() {
+  if (!TID || !state) return;
   try { localStorage.setItem(KEY, JSON.stringify(state)); localStorage.setItem(HKEY, JSON.stringify(history.slice(-40))); storageOk = true; }
   catch (e) { storageOk = false; }
 }
@@ -1163,7 +1240,7 @@ const prank = id => rk(state.players.find(p => p.id === id)?.rank || '');
 const LOCALE = () => ({ nl: 'nl-BE', fr: 'fr-BE', en: 'en-GB' })[LANG];
 // Standaardnaam van het tornooi volgt de taal; een zelfgekozen naam blijft zoals hij is.
 const DEFAULT_NAMES = ['Clubkampioenschap', 'Championnat du club', 'Club championship'];
-const tName = n => !n || DEFAULT_NAMES.includes(n) ? L('Clubkampioenschap') : n;
+const tName = n => !n || DEFAULT_NAMES.includes(n) ? (TID && !TS.isDefault(TID) ? TID : L('Clubkampioenschap')) : n;
 // Taalkeuze: ?lang=fr in het adres, anders de onthouden keuze, anders Nederlands.
 const LKEY = 'tt-lang';
 function loadLang() {
@@ -1237,7 +1314,46 @@ function tabsFor() {
   return t;
 }
 
+// Adres van een tornooi (of van het keuzescherm zonder naam); ?lang en #scherm blijven staan.
+function tUrl(name) {
+  const u = new URL(location.href);
+  if (name) u.searchParams.set('t', name); else u.searchParams.delete('t');
+  return u.href;
+}
+/* ---------- Keuzescherm: bestaand tornooi openen of een nieuw aanmaken ---------- */
+let tErr = '';
+function renderChooser() {
+  document.body.classList.remove('display'); document.body.classList.add('choosing');
+  applyLang();
+  const typed = $app.querySelector('[data-tnew]');
+  const val = typed ? typed.value : T_ASKED;
+  let list = [];
+  try { list = TS.list(localStorage); } catch (e) {}
+  document.getElementById('title').textContent = L('Kies een tornooi');
+  document.title = L('Kies een tornooi');
+  $app.innerHTML = `${T_ASKED && !tErr ? `<div class="notice">${L('Het tornooi {0} bestaat nog niet in deze browser. Maak het hieronder aan of open een ander tornooi.', `<b>${esc(T_ASKED)}</b>`)}</div>` : ''}
+    <div class="card"><h2>${L('Bestaand tornooi openen')}</h2>
+    ${list.length ? `<div class="t-list">${list.map(t => `<a class="btn" href="${esc(tUrl(t.name))}"><b>${esc(t.name)}</b><span class="muted small">${L('{0} spelers', t.players)}</span></a>`).join('')}</div>` : `<p class="muted">${L('Nog geen tornooien in deze browser.')}</p>`}</div>
+    <div class="card"><h2>${L('Nieuw tornooi aanmaken')}</h2>
+    <p class="muted">${L('Elk tornooi heeft een eigen naam en bewaart zijn eigen spelers en uitslagen. Zo kun je op dezelfde laptop meerdere tornooien naast elkaar openen, elk in een eigen tabblad.')}</p>
+    <div class="row"><label>${L('Naam van het tornooi')} <input data-tnew maxlength="60" placeholder="${L('bv. Familiedubbel')}" value="${esc(val)}" style="width:260px"></label>
+    <button class="primary" data-action="t-create">${L('Aanmaken en openen')}</button></div>
+    ${tErr ? `<p style="color:var(--bad)">${tErr}</p>` : ''}</div>` + footerHtml();
+}
+function createTournament() {
+  const name = TS.clean($app.querySelector('[data-tnew]')?.value);
+  let r;
+  try { r = TS.create(localStorage, name, TT.newState()); }
+  catch (e) { r = name ? { name } : { error: 'empty' }; }     // opslag lukt niet: toch openen, de app waarschuwt dan zelf
+  if (r.error) {
+    tErr = r.error === 'empty' ? L('Geef het tornooi een naam.') : L('Er bestaat al een tornooi met de naam {0}. Kies een andere naam of open het bestaande tornooi.', `<b>${esc(r.name)}</b>`);
+    renderChooser(); $app.querySelector('[data-tnew]')?.focus(); return;
+  }
+  location.href = tUrl(r.name);
+}
+
 function render() {
+  if (!TID) { renderChooser(); return; }
   if (isDisplay()) { document.body.classList.add('display'); renderDisplay(); return; }
   document.body.classList.remove('display');
   applyLang();
@@ -1248,6 +1364,7 @@ function render() {
   document.getElementById('nav').innerHTML = tabs.map(([k, l]) => `<button data-action="tab" data-tab="${k}" class="${k === tab ? 'active' : ''}">${l}</button>`).join('');
   document.getElementById('undoBtn').disabled = !history.length;
   let html = storageOk ? '' : `<div class="notice">⚠️ ${L('Opslaan in de browser lukt niet. Download regelmatig een back-up (Instellingen & back-up).')}</div>`;
+  html += `<div class="print-title">${esc(tName(state.name))}</div>`;
   html += ({ spelers: viewPlayers, poules: viewPoules, wedstrijden: viewMatches, tabel: viewKnockout, backup: viewBackup })[tab]();
   $app.innerHTML = html + footerHtml();
 }
@@ -1596,7 +1713,7 @@ function extraInfo(m) {
 function slipsHtml(ms) {
   return ms.map(m => {
     const tg = TT.targets(state, m), bo = m.bo || state.settings.bestOf;
-    return `<div class="slip"><div class="row" style="justify-content:space-between"><b>${mLabel(m)}${m.kind === 'poule' ? ` · ${L('wedstrijd {0}', matchNrs(m))}` : ''}</b><span>${L('Tafel: {0}', m.table || '____')}</span></div>
+    return `<div class="slip"><div class="small slip-t">${esc(tName(state.name))}</div><div class="row" style="justify-content:space-between"><b>${mLabel(m)}${m.kind === 'poule' ? ` · ${L('wedstrijd {0}', matchNrs(m))}` : ''}</b><span>${L('Tafel: {0}', m.table || '____')}</span></div>
       <table><tr><th></th>${Array.from({ length: bo }, (_, i) => `<th>${L('Set {0}', i + 1)}</th>`).join('')}<th>${L('Sets')}</th></tr>
       ${[m.p1, m.p2].map((p, i) => `<tr><td class="sn">${esc(pname(p))} <span class="small">${esc(prank(p))}</span>${tg.mode === 'target' ? ` <b>${L('tot {0}', tg.t[i])}</b>` : tg.lead[i] ? ` <b>${L('start met {0}', tg.lead[i])}</b>` : ''}</td>${'<td class="box"></td>'.repeat(bo + 1)}</tr>`).join('')}</table>
       <div class="small">${tg.mode === 'target' ? L('{0} winnende sets', (bo + 1) / 2) : L('{0} winnende sets tot 11', (bo + 1) / 2)}${m.ump ? ` · ${L('Telt: {0}', esc(pname(m.ump)))}` : ''} · ${L('Winnaar brengt dit briefje terug')}</div></div>`;
@@ -1608,7 +1725,7 @@ function pouleSlipsHtml(ms) {
   return state.poules.map(p => {
     const mine = ms.filter(m => m.poule === p.id);
     if (!mine.length) return '';
-    return `<section class="slip-page"><h2>${L('Poule {0}', p.id)}</h2>
+    return `<section class="slip-page"><h2>${esc(tName(state.name))} · ${L('Poule {0}', p.id)}</h2>
       <div class="slip-who">${p.players.map((id, i) => `<span><b>${i + 1}</b> ${esc(pname(id))} <span class="small">${esc(prank(id))}</span></span>`).join('')}</div>
       <div class="slip-grid">${slipsHtml(mine)}</div>${printFooter()}</section>`;
   }).join('');
@@ -1864,6 +1981,7 @@ document.addEventListener('submit', e => {
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-action]'); if (!el) return;
   const a = el.dataset.action, id = el.dataset.id;
+  if (!TID) { if (a === 't-create') createTournament(); return; }
   if (a === 'club-random') {
     const free = [...$app.querySelectorAll('.club-list input:not(:disabled)')];
     free.forEach(c => { c.checked = false; });
@@ -1879,7 +1997,8 @@ document.addEventListener('click', e => {
     case 'undo': if (history.length) { state = JSON.parse(history.pop()); persist(); render(); toast(L('Ongedaan gemaakt')); } break;
     case 'help': openHelp(); break;
     case 'intro-hide': introHidden = true; try { localStorage.setItem(IKEY, '1'); } catch (e) {} render(); toast(L('Je vindt deze uitleg altijd terug via de knop ? bovenaan.')); break;
-    case 'open-display': window.open(location.pathname + '#scherm', 'tt-scherm'); break;
+    case 'open-display': window.open(location.pathname + location.search + '#scherm', TS.isDefault(TID) ? 'tt-scherm' : 'tt-scherm-' + TID.replace(/[^A-Za-z0-9]+/g, '_')); break;
+    case 'switch-tournament': persist(); location.href = tUrl(''); break;
     case 'del-player': mutate(s => { s.players = s.players.filter(p => p.id !== id); }); break;
     case 'draw': mutate(s => { s.poules = TT.drawPoules(s.players.filter(p => !p.withdrawn), s.settings.pouleSize, false, Math.random, s.settings.drawTie); s.stage = 'draw'; }); tab = 'poules'; render(); break;
     case 'redraw': mutate(s => { s.poules = TT.drawPoules(s.players.filter(p => !p.withdrawn), s.settings.pouleSize, true, Math.random, s.settings.drawTie); }); break;
@@ -1965,20 +2084,21 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeModal();
+  if (e.key === 'Enter' && !TID && e.target.matches?.('[data-tnew]')) createTournament();
   if (e.key === 'Enter' && e.target.matches?.('[data-clubfind]')) {      // Enter in het zoekveld: is er precies één club, kies die
     const q = nameKey(clubFind), hit = q ? (vttlClubs || []).filter(c => nameKey(c.name + ' ' + c.code).includes(q)) : [];
     if (hit.length === 1) vttlLoadMembers(hit[0].code);
   }
 });
-window.addEventListener('storage', e => { if (e.key === KEY || e.key === LKEY) { if (e.key === LKEY) LANG = loadLang(); load(); if (!$modal.innerHTML) render(); } });
+window.addEventListener('storage', e => { if (!TID) { if (e.key === LKEY) { LANG = loadLang(); render(); } return; } if (e.key === KEY || e.key === LKEY) { if (e.key === LKEY) LANG = loadLang(); load(); if (!$modal.innerHTML) render(); } });
 window.addEventListener('hashchange', render);
 window.addEventListener('beforeunload', persist);
-setInterval(() => { if (isDisplay()) { load(); render(); } }, 5000);
+setInterval(() => { if (TID && isDisplay()) { load(); render(); } }, 5000);
 
 LANG = loadLang();
 load();
-vttlWarm();
-if (state.stage !== 'setup') tab = state.stage === 'draw' ? 'poules' : 'wedstrijden';
+if (TID) vttlWarm();
+if (TID && state.stage !== 'setup') tab = state.stage === 'draw' ? 'poules' : 'wedstrijden';
 render();
 </script>
 </body>

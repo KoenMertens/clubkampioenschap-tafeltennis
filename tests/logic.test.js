@@ -517,4 +517,48 @@ for (const n of [8, 13, 17, 22, 29, 30]) {
   });
   Object.keys(tbl).forEach(k => assert(keys.has(k), `vertaling wordt niet gebruikt: ${k}`));
 }
+// --- tornooien: eigen naam en eigen opslag per tornooi; de data van vroeger is het tornooi 'Clubkampioenschap'
+{
+  const TS = window.TS;
+  const fake = init => { const m = new Map(Object.entries(init || {})); return { get length() { return m.size; }, key: i => [...m.keys()][i] ?? null, getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); }, dump: () => Object.fromEntries(m) }; };
+  const OLD = 'tt-clubkampioenschap-v1';
+  // lege browser: geen tornooien
+  assert.deepStrictEqual(TS.names(fake()), []);
+  assert.strictEqual(TS.find(fake(), 'Clubkampioenschap'), '');
+  // migratie: de sleutels van vroeger blijven staan en zijn het tornooi Clubkampioenschap
+  const old = TT.newState(); old.players.push({ id: 'p1', name: 'Mertens Koen', rank: 'D6' }, { id: 'p2', name: 'Verbert Kris', rank: 'D2' });
+  const oldJson = JSON.stringify(old), oldHist = JSON.stringify([JSON.stringify(TT.newState())]);
+  const st = fake({ [OLD]: oldJson, [OLD + '-historiek']: oldHist, 'tt-lang': 'fr', 'tt-intro-hidden': '1', 'tt-vttl-clubs': '[]' });
+  assert.deepStrictEqual(TS.keys('Clubkampioenschap'), { state: OLD, hist: OLD + '-historiek' });
+  assert.deepStrictEqual(TS.keys(' clubKAMPIOENSCHAP '), { state: OLD, hist: OLD + '-historiek' });
+  assert.deepStrictEqual(TS.list(st), [{ name: 'Clubkampioenschap', players: 2 }]);
+  assert.strictEqual(TS.find(st, 'clubkampioenschap'), 'Clubkampioenschap');
+  // nieuw tornooi: verplichte naam, bestaande naam geweigerd (hoofdletters en spaties tellen niet)
+  assert.deepStrictEqual(TS.create(st, '   ', TT.newState()), { error: 'empty' });
+  assert.deepStrictEqual(TS.create(st, 'clubkampioenschap', TT.newState()), { error: 'exists', name: 'Clubkampioenschap' });
+  assert.deepStrictEqual(TS.create(st, '  Familie   Dubbel ', TT.newState()), { name: 'Familie Dubbel' });
+  assert.deepStrictEqual(TS.create(st, 'FAMILIE dubbel', TT.newState()), { error: 'exists', name: 'Familie Dubbel' });
+  assert.strictEqual(TS.find(st, 'familie dubbel'), 'Familie Dubbel');
+  assert.deepStrictEqual(TS.list(st), [{ name: 'Clubkampioenschap', players: 2 }, { name: 'Familie Dubbel', players: 0 }]);
+  // aparte sleutels; de oude data en de globale sleutels (taal, uitleg, VTTL) zijn onaangeroerd
+  const k = TS.keys('Familie Dubbel');
+  assert.notStrictEqual(k.state, OLD); assert.notStrictEqual(k.hist, OLD + '-historiek'); assert.notStrictEqual(k.state, k.hist);
+  const fam = JSON.parse(st.getItem(k.state)); fam.players.push({ id: 'p1', name: 'Guns Helena', rank: 'NG' });
+  st.setItem(k.state, JSON.stringify(fam)); st.setItem(k.hist, '[]');
+  assert.strictEqual(st.getItem(OLD), oldJson); assert.strictEqual(st.getItem(OLD + '-historiek'), oldHist);
+  assert.strictEqual(st.getItem('tt-lang'), 'fr'); assert.strictEqual(st.getItem('tt-intro-hidden'), '1'); assert.strictEqual(st.getItem('tt-vttl-clubs'), '[]');
+  assert.deepStrictEqual(TS.list(st), [{ name: 'Clubkampioenschap', players: 2 }, { name: 'Familie Dubbel', players: 1 }]);
+  // de historiek van het ene tornooi botst nooit met de staat van een ander, welke naam ook
+  TS.create(st, 'x', TT.newState()); TS.create(st, 'x-historiek', TT.newState());
+  const all = ['Clubkampioenschap', 'Familie Dubbel', 'x', 'x-historiek'].flatMap(n => Object.values(TS.keys(n)));
+  assert.strictEqual(new Set(all).size, all.length);
+  assert.deepStrictEqual(TS.names(st), ['Clubkampioenschap', 'Familie Dubbel', 'x', 'x-historiek']);
+  // zonder oude data kan Clubkampioenschap gewoon nieuw aangemaakt worden, op de sleutels van vroeger
+  const empty = fake();
+  assert.deepStrictEqual(TS.create(empty, 'clubkampioenschap', TT.newState()), { name: 'Clubkampioenschap' });
+  assert.deepStrictEqual(Object.keys(empty.dump()), [OLD]);
+  // namen: spaties opgekuist, hoogstens 60 tekens; kapotte data telt als 0 spelers
+  assert.strictEqual(TS.clean('  a   b  '), 'a b'); assert.strictEqual(TS.clean(null), ''); assert.strictEqual(TS.clean('y'.repeat(80)).length, 60);
+  assert.deepStrictEqual(TS.list(fake({ [OLD]: '{kapot' })), [{ name: 'Clubkampioenschap', players: 0 }]);
+}
 console.log('Alle logicatests geslaagd.');

@@ -1287,24 +1287,25 @@ const openHelp = () => { $modal.innerHTML = `<div class="modal-bg" data-action="
 /* ---------- Nuttige links ----------
    Pas de lijst hier aan: titel, adres (url) en een korte uitleg in het Nederlands,
    met vertaling in fr en en (laat leeg of weg, dan verschijnt het Nederlands).
-   Een andere titel per taal kan met titelFr en titelEn. */
+   Een andere titel of link per taal kan met titelFr/titelEn en urlFr/urlEn. */
 const NUTTIGE_LINKS = [
   { titel: 'MKict', url: 'https://mkict.be/', uitleg: 'Maker van deze app.', fr: 'Créateur de cette application.', en: 'Maker of this app.' },
   { titel: 'TTC Sterke Stut', url: 'https://www.sterkestut.be/', uitleg: 'Website van onze club.', fr: 'Site web de notre club.', en: 'Our club website.' },
   { titel: 'capatt.be', url: 'https://www.capatt.be/', uitleg: 'Trainer van de club: lessen en trainingen.', fr: 'Entraîneur du club : cours et entraînements.', en: 'Club coach: lessons and training.' },
+  { titel: 'Padelmix', url: 'https://koenmertens.github.io/padelmix/', uitleg: 'Vriendschappelijk padeltornooi: loting met telkens andere partners, scores en stand.', fr: 'Tournoi amical de padel : tirage avec des partenaires toujours différents, scores et classement.', en: 'Friendly padel tournament: draw with a different partner each round, scores and standings.' },
   { titel: 'Bereken je klassement (TTC Sint-Pauwels)', titelFr: 'Calculer son classement (TTC Sint-Pauwels)', titelEn: 'Calculate your ranking (TTC Sint-Pauwels)', url: 'https://ttcsintpauwels.be/bereken-klassement/', uitleg: 'Schat je nieuwe klassement op basis van je uitslagen.', fr: 'Estimez votre nouveau classement à partir de vos résultats.', en: 'Estimate your new ranking from your results.' },
   { titel: 'VTTL', url: 'https://www.vttl.be/', uitleg: 'Vlaamse Tafeltennisliga: nieuws, agenda, jeugd en opleidingen.', fr: 'Ligue flamande de tennis de table : actualités, agenda, jeunes et formations.', en: 'Flemish Table Tennis League: news, calendar, youth and courses.' },
   { titel: 'VTTL-competitie', titelFr: 'Compétition VTTL', titelEn: 'VTTL competition', url: 'https://competitie.vttl.be/', uitleg: 'Uitslagen, rangschikkingen en klassementen van spelers.', fr: 'Résultats, classements des équipes et classements des joueurs.', en: 'Results, standings and player rankings.' },
-  { titel: 'Uitslagen VTTL (Frenoy)', titelFr: 'Résultats VTTL (Frenoy)', titelEn: 'VTTL results (Frenoy)', url: 'https://vttl.frenoy.net/', uitleg: 'Uitslagen van de Vlaamse Tafeltennisliga via Frenoy (TabT).', fr: 'Résultats de la ligue flamande via Frenoy (TabT).', en: 'Flemish league results via Frenoy (TabT).' },
   { titel: 'VTTL-reglementen', titelFr: 'Règlements VTTL', titelEn: 'VTTL regulations', url: 'https://www.vttl.be/reglementen', uitleg: 'Reglementen en statuten van de VTTL.', fr: 'Règlements et statuts de la VTTL.', en: 'VTTL regulations and statutes.' },
   { titel: 'KBTTB (Belgische bond)', titelFr: 'FRBTT (fédération belge)', titelEn: 'Belgian federation (KBTTB/FRBTT)', url: 'https://www.frbtt.be/', uitleg: 'Koninklijke Belgische Tafeltennisbond, met de nationale reglementen.', fr: 'Fédération Royale Belge de Tennis de Table, avec les règlements nationaux.', en: 'Royal Belgian Table Tennis Federation, with the national regulations.' },
   { titel: 'AFTT', url: 'https://aftt.be/', uitleg: 'Franstalige tafeltennisliga (Wallonië en Brussel).', fr: 'Association francophone de tennis de table (Wallonie et Bruxelles).', en: 'French-speaking table tennis league (Wallonia and Brussels).' },
-  { titel: 'Spelregels tafeltennis', titelFr: 'Règles du jeu', titelEn: 'Rules of play', url: 'https://vttl.be/sites/www2.vttl.be/files/BELGIE%20SPELREGELS%20versie%2001.01.2024.pdf', uitleg: 'Officiële spelregels van de KBTTB (pdf, versie 1 januari 2024).', fr: 'Règles du jeu officielles de la FRBTT (pdf, version du 1er janvier 2024).', en: 'Official rules of play of the Belgian federation (pdf, version 1 January 2024).' },
+  { titel: 'Spelregels tafeltennis', titelFr: 'Règles du jeu', titelEn: 'Rules of play', url: 'https://www.vttl.be/file/9668/download?token=2t2n83UE', urlFr: 'https://www.frbtt.be/wp-content/uploads/2026/11/BELGIQUE-REGLES-DU-JEU-version-01.01.2026.pdf', uitleg: 'Officiële spelregels van de KBTTB (pdf, versie 1 januari 2026).', fr: 'Règles du jeu officielles de la FRBTT (pdf, version du 1er janvier 2026).', en: 'Official rules of play of the Belgian federation (pdf in Dutch, version 1 January 2026).' },
 ];
 function viewLinks() {
   const txt = l => (LANG === 'fr' && l.fr) || (LANG === 'en' && l.en) || l.uitleg || '';
   const titel = l => (LANG === 'fr' && l.titelFr) || (LANG === 'en' && l.titelEn) || l.titel;
-  return `<div class="card noprint"><h2>${L('Nuttige links')}</h2><ul class="links">${NUTTIGE_LINKS.map(l => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(titel(l))}</a>${txt(l) ? `<br><span class="muted small">${esc(txt(l))}</span>` : ''}</li>`).join('')}</ul></div>`;
+  const url = l => (LANG === 'fr' && l.urlFr) || (LANG === 'en' && l.urlEn) || l.url;
+  return `<div class="card noprint"><h2>${L('Nuttige links')}</h2><ul class="links">${NUTTIGE_LINKS.map(l => `<li><a href="${esc(url(l))}" target="_blank" rel="noopener">${esc(titel(l))}</a>${txt(l) ? `<br><span class="muted small">${esc(txt(l))}</span>` : ''}</li>`).join('')}</ul></div>`;
 }
 // Trainer van de club (lessen), met logo capatt-logo.png; staat in de voettekst, niet op afdrukken.
 const TRAINER_URL = 'https://www.capatt.be/';

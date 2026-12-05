@@ -42,6 +42,7 @@ main{padding:16px;max-width:1400px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
 .card h2{margin:0 0 10px;font-size:17px}
 .card h3{margin:0 0 8px;font-size:15px}
+.links{list-style:none;margin:0;padding:0}.links li{padding:9px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.links li:last-child{border-bottom:0}.links a{font-weight:600}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(400px,100%),1fr))}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .muted{color:var(--muted)}
@@ -495,6 +496,7 @@ const I18N_TABLE = {
   "Speelt jouw club met andere keuzes, een andere loting of andere beslissingen (bv. bij gelijkstand)? Bezorg ze ons, dan werken we ze in: {0}": ["Votre club utilise d’autres choix, un autre tirage ou d’autres décisions (p. ex. en cas d’égalité) ? Envoyez-les-nous, nous les intégrerons : {0}", "Does your club use other choices, another draw or other decisions (e.g. for ties)? Send them to us and we will build them in: {0}"],
   "Verberg": ["Masquer", "Hide"],
   "Sluiten": ["Fermer", "Close"],
+  "Nuttige links": ["Liens utiles", "Useful links"],
   "Je vindt deze uitleg altijd terug via de knop ? bovenaan.": ["Vous retrouvez toujours cette explication via le bouton ? en haut.", "You can always find this explanation again with the ? button at the top."]
 };
 const I18N = { fr: {}, en: {} };
@@ -1282,6 +1284,23 @@ const introHtml = inModal => `<div class="${inModal ? '' : 'card '}intro noprint
   <p class="small">💡 ${L('Speelt jouw club met andere keuzes, een andere loting of andere beslissingen (bv. bij gelijkstand)? Bezorg ze ons, dan werken we ze in: {0}', `<a href="mailto:${MAKER_MAIL}">${MAKER_MAIL}</a>`)}</p>
   ${inModal ? `<div class="row" style="margin-top:12px"><button class="primary" data-action="close-modal">${L('Sluiten')}</button></div>` : `<p class="hint">${L('Je vindt deze uitleg altijd terug via de knop ? bovenaan.')}</p>`}</div>`;
 const openHelp = () => { $modal.innerHTML = `<div class="modal-bg" data-action="close-modal"><div class="modal" role="dialog" aria-label="${L('Hoe werkt het?')}">${introHtml(true)}</div></div>`; };
+/* ---------- Nuttige links ----------
+   Pas de lijst hier aan: titel, adres (url) en een korte uitleg in het Nederlands,
+   met vertaling in fr en en (laat leeg of weg, dan verschijnt het Nederlands).
+   Een andere titel per taal kan met titelFr en titelEn. */
+const NUTTIGE_LINKS = [
+  { titel: 'TTC Sterke Stut', url: 'https://www.sterkestut.be/', uitleg: 'Website van onze club.', fr: 'Site web de notre club.', en: 'Our club website.' },
+  { titel: 'VTTL', url: 'https://www.vttl.be/', uitleg: 'Vlaamse Tafeltennisliga: nieuws, reglementen en kalender.', fr: 'Ligue flamande de tennis de table : actualités, règlements et calendrier.', en: 'Flemish Table Tennis League: news, rules and calendar.' },
+  { titel: 'VTTL-competitie', titelFr: 'Compétition VTTL', titelEn: 'VTTL competition', url: 'https://competitie.vttl.be/', uitleg: 'Uitslagen, rangschikkingen en klassementen van spelers.', fr: 'Résultats, classements des équipes et classements des joueurs.', en: 'Results, standings and player rankings.' },
+  { titel: 'Spelregels tafeltennis', titelFr: 'Règles du jeu', titelEn: 'Rules of play', url: 'https://vttl.be/sites/www2.vttl.be/files/BELGIE%20SPELREGELS%20versie%2001.01.2024.pdf', uitleg: 'Officiële spelregels van de KBTTB (pdf, versie 1 januari 2024).', fr: 'Règles du jeu officielles de la FRBTT (pdf, version du 1er janvier 2024).', en: 'Official rules of play of the Belgian federation (pdf, version 1 January 2024).' },
+  { titel: 'capatt.be', url: 'https://www.capatt.be/', uitleg: 'Trainer van de club: lessen en trainingen.', fr: 'Entraîneur du club : cours et entraînements.', en: 'Club coach: lessons and training.' },
+  { titel: 'MKict', url: 'https://mkict.be/', uitleg: 'Maker van deze app.', fr: 'Créateur de cette application.', en: 'Maker of this app.' },
+];
+function viewLinks() {
+  const txt = l => (LANG === 'fr' && l.fr) || (LANG === 'en' && l.en) || l.uitleg || '';
+  const titel = l => (LANG === 'fr' && l.titelFr) || (LANG === 'en' && l.titelEn) || l.titel;
+  return `<div class="card noprint"><h2>${L('Nuttige links')}</h2><ul class="links">${NUTTIGE_LINKS.map(l => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(titel(l))}</a>${txt(l) ? `<br><span class="muted small">${esc(txt(l))}</span>` : ''}</li>`).join('')}</ul></div>`;
+}
 // Trainer van de club (lessen), met logo capatt-logo.png; staat in de voettekst, niet op afdrukken.
 const TRAINER_URL = 'https://www.capatt.be/';
 // Disclaimer (op vraag van Koen): de maker is niet verantwoordelijk voor wat de app berekent.
@@ -1312,6 +1331,7 @@ function tabsFor() {
   if (state.stage !== 'setup') t.push(['poules', L('Poules')]);
   if (state.stage === 'poules' || state.stage === 'knockout') t.push(['wedstrijden', L('Wedstrijden & tafels')]);
   if (state.stage === 'poules' || state.stage === 'knockout') t.push(['tabel', L('Eindrondes')]);
+  t.push(['links', L('Nuttige links')]);
   t.push(['backup', L('Instellingen & back-up')]);
   return t;
 }
@@ -1367,7 +1387,7 @@ function render() {
   document.getElementById('undoBtn').disabled = !history.length;
   let html = storageOk ? '' : `<div class="notice">⚠️ ${L('Opslaan in de browser lukt niet. Download regelmatig een back-up (Instellingen & back-up).')}</div>`;
   html += `<div class="print-title">${esc(tName(state.name))}</div>`;
-  html += ({ spelers: viewPlayers, poules: viewPoules, wedstrijden: viewMatches, tabel: viewKnockout, backup: viewBackup })[tab]();
+  html += ({ spelers: viewPlayers, poules: viewPoules, wedstrijden: viewMatches, tabel: viewKnockout, links: viewLinks, backup: viewBackup })[tab]();
   $app.innerHTML = html + footerHtml();
 }
 

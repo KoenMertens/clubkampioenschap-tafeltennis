@@ -390,8 +390,8 @@ for (let n = 3; n <= 40; n++) for (let rep = 0; rep < 15; rep++) for (const cons
     s.matches = []; s.poules = [];
   }
   // oude back-ups: zonder uitslagen -> voorgift, met uitslagen blijft het oude systeem
-  assert.deepStrictEqual(TT.migrate({ settings: { handicap: 'half' }, matches: [] }).settings, { handicap: 'lead', hcRound: 'down', drawTie: 'az', tieRule: 'h2h' });
-  assert.deepStrictEqual(TT.migrate({ settings: { handicap: 'up' }, matches: [{ winner: 'x' }] }).settings, { handicap: 'target', hcRound: 'up', drawTie: 'az', tieRule: 'h2h' });
+  assert.deepStrictEqual(TT.migrate({ settings: { handicap: 'half' }, matches: [] }).settings, { handicap: 'lead', hcRound: 'down', drawTie: 'az', tieRule: 'h2h', bestOfKo: 0 });
+  assert.deepStrictEqual(TT.migrate({ settings: { handicap: 'up' }, matches: [{ winner: 'x' }] }).settings, { handicap: 'target', hcRound: 'up', drawTie: 'az', tieRule: 'h2h', bestOfKo: 0 });
   assert.strictEqual(TT.migrate({ settings: { handicap: 'none' } }).settings.handicap, 'none');
   s.settings.handicap = 'none';
   assert.deepStrictEqual(tg('a', 'd').t, [11, 11]);            // uit
@@ -560,6 +560,51 @@ for (const n of [8, 13, 17, 22, 29, 30]) {
   // namen: spaties opgekuist, hoogstens 60 tekens; kapotte data telt als 0 spelers
   assert.strictEqual(TS.clean('  a   b  '), 'a b'); assert.strictEqual(TS.clean(null), ''); assert.strictEqual(TS.clean('y'.repeat(80)).length, 60);
   assert.deepStrictEqual(TS.list(fake({ [OLD]: '{kapot' })), [{ name: 'Clubkampioenschap', players: 0 }]);
+}
+// --- wedstrijdformaat eindrondes: ook na de poules en tijdens de eindrondes aan te passen
+{
+  const mk = () => {
+    const s = TT.newState(); s.settings.handicap = 'none';
+    for (let i = 1; i <= 14; i++) s.players.push({ id: 'p' + i, name: 'Team ' + i, rank: TT.RANKS[i] });
+    s.poules = TT.drawPoules(s.players, 4, false, rnd, 'az'); TT.startPoules(s);
+    while (!TT.allPoulesDone(s)) { const m = s.matches.find(x => !TT.isDone(x)); TT.setResult(s, m.id, { sets: randomSets(m.bo) }); }
+    return s;
+  };
+  const final4 = m => m.kind === 'main' && m.gstart + m.gsize - 1 <= 4;
+  // standaard (oude tornooien): zoals vroeger
+  let s = mk(); assert.strictEqual(s.settings.bestOfKo, 0); TT.startKnockout(s);
+  assert(s.matches.filter(m => m.kind !== 'poule').every(m => m.bo === (final4(m) ? 5 : 3)));
+  assert(s.matches.some(m => m.kind === 'cons'));
+  // vooraf gekozen: alle eindrondes 3 winnende sets
+  s = mk(); TT.setKoFormat(s, 'bestOfKo', 5); TT.startKnockout(s);
+  assert(s.matches.filter(m => m.kind !== 'poule').every(m => m.bo === 5));
+  assert(s.matches.filter(m => m.kind === 'poule').every(m => m.bo === 3));
+  // achteraf, tijdens de eindrondes: gespeelde wedstrijden blijven, de rest volgt
+  s = mk(); TT.startKnockout(s);
+  const ko = () => s.matches.filter(m => m.kind !== 'poule' && !m.bye && TT.isPlayable(m) && !TT.isDone(m));
+  for (let i = 0; i < 4; i++) { const m = ko()[0]; TT.setResult(s, m.id, { sets: randomSets(m.bo) }); }
+  const played = s.matches.filter(m => m.kind !== 'poule' && TT.isDone(m) && !m.bye);
+  assert(played.length >= 4 && played.every(m => m.bo === 3));
+  TT.setKoFormat(s, 'bestOfKo', 5); TT.setKoFormat(s, 'bestOfFinals', 7);
+  assert(played.every(m => m.bo === 3 && TT.isDone(m)));
+  s.matches.filter(m => m.kind !== 'poule' && !TT.isDone(m)).forEach(m => assert.strictEqual(m.bo, final4(m) ? 7 : 5));
+  assert(s.matches.filter(m => m.kind === 'poule').every(m => m.bo === 3));
+  // een uitslag met het oude formaat wissen: daarna geldt het nieuwe formaat
+  TT.clearResult(s, played[played.length - 1].id);
+  assert.strictEqual(played[played.length - 1].bo, final4(played[played.length - 1]) ? 7 : 5);
+  // 3 winnende sets afgewezen in een best of 7, aanvaard met 4
+  const m7 = ko().find(final4) || ko()[0];
+  if (m7.bo === 7) { assert.throws(() => TT.setResult(s, m7.id, { score: [3, 0] })); }
+  // alles uitspelen met het nieuwe formaat: volledig eindklassement
+  let guard = 0;
+  while (ko().length) { const m = ko()[0]; TT.setResult(s, m.id, { sets: randomSets(m.bo) }); assert(guard++ < 500); }
+  assert.strictEqual(TT.finalRanking(s).length, 14);
+  assert(TT.podium(s, 'main').first);
+  // terug naar "zoals de poules" en ongeldige waarden
+  TT.setKoFormat(s, 'bestOfKo', 0); assert.strictEqual(s.settings.bestOfKo, 0);
+  assert.throws(() => TT.setKoFormat(s, 'bestOfKo', 4)); assert.throws(() => TT.setKoFormat(s, 'bestOfFinals', 0)); assert.throws(() => TT.setKoFormat(s, 'tables', 3));
+  // oude back-up zonder bestOfKo
+  const old = mk(); delete old.settings.bestOfKo; TT.migrate(old); assert.strictEqual(old.settings.bestOfKo, 0);
 }
 // --- terug naar de loting zolang er geen uitslagen zijn (bv. na het laden van een back-up, zonder historiek)
 {

@@ -460,6 +460,12 @@ const I18N_TABLE = {
   "Typ <b>11-7</b>, of kort vanuit {0}: <b>7</b> = 11-7 gewonnen, <b>-9</b> = 9-11 verloren, <b>12</b> = 14-12.": ["Tapez <b>11-7</b>, ou en bref du point de vue de {0} : <b>7</b> = gagné 11-7, <b>-9</b> = perdu 9-11, <b>12</b> = 14-12.", "Type <b>11-7</b>, or in short from {0}’s side: <b>7</b> = won 11-7, <b>-9</b> = lost 9-11, <b>12</b> = 14-12."],
   "Opslaan": ["Enregistrer", "Save"],
   "Annuleren": ["Annuler", "Cancel"],
+  "Terug naar de loting kan niet meer: er zijn al uitslagen ingegeven.": ["Le retour au tirage n’est plus possible : des résultats ont déjà été encodés.", "Going back to the draw is no longer possible: results have already been entered."],
+  "Nog geen uitslagen ingegeven. Zegt er iemand af of komt er nog iemand bij? Ga terug naar de loting, pas de spelers aan en maak de poules opnieuw.": ["Aucun résultat encodé. Quelqu’un se désiste ou s’ajoute ? Revenez au tirage, adaptez les joueurs et refaites les poules.", "No results entered yet. Someone drops out or joins? Go back to the draw, adjust the players and make the groups again."],
+  "Terug naar de loting": ["Retour au tirage", "Back to the draw"],
+  "Een speler schrappen of toevoegen? Klik op \"← Terug naar spelers\", pas de lijst aan en klik opnieuw op \"Loting maken\".": ["Supprimer ou ajouter un joueur ? Cliquez sur « ← Retour aux joueurs », adaptez la liste et cliquez à nouveau sur « Faire le tirage ».", "Remove or add a player? Click \"← Back to players\", adjust the list and click \"Make the draw\" again."],
+  "Terug naar de loting? De poulewedstrijden worden gewist (er zijn nog geen uitslagen). Afgedrukte wedstrijdbriefjes kloppen daarna niet meer: druk ze opnieuw af.": ["Revenir au tirage ? Les matchs de poule sont effacés (il n’y a pas encore de résultats). Les feuilles de match imprimées ne sont alors plus correctes : réimprimez-les.", "Go back to the draw? The group matches are deleted (there are no results yet). Printed match slips are no longer correct afterwards: print them again."],
+  "Terug bij de loting": ["Retour au tirage", "Back at the draw"],
   "Tornooi verwijderen uit deze browser": ["Supprimer le tournoi de ce navigateur", "Remove the tournament from this browser"],
   "Verwijderen wist het tornooi enkel in deze browser. Heeft het spelers, dan wordt eerst automatisch een back-up gedownload.": ["La suppression n’efface le tournoi que dans ce navigateur. S’il contient des joueurs, une sauvegarde est d’abord téléchargée automatiquement.", "Removing only deletes the tournament in this browser. If it has players, a backup is downloaded automatically first."],
   "Tornooi uit back-up laden": ["Charger un tournoi depuis une sauvegarde", "Load a tournament from a backup"],
@@ -1026,6 +1032,23 @@ const TT = (() => {
     if (m.kind === 'poule' && s.stage === 'knockout') rederive(s);
   }
 
+  /* ---------- Terug naar de loting ---------- */
+  // Kan de loting nog herdaan worden? Ja zolang de poules gestart zijn maar er nog geen uitslag is,
+  // behalve forfaits door een afmelding. Zo kan een speler of team die op het laatste moment
+  // afzegt nog geschrapt worden, ook na het laden van een back-up (waarin geen historiek zit).
+  const isWithdrawn = (s, id) => !!s.players.find(x => x.id === id)?.withdrawn;
+  function canRedraw(s) {
+    return s.stage === 'poules' && s.matches.every(m => m.kind === 'poule' && (!isDone(m) || (m.wo && (isWithdrawn(s, m.p1) || isWithdrawn(s, m.p2)))));
+  }
+  // De poulewedstrijden verdwijnen en de indeling van de loting komt terug (zonder afgemelde spelers).
+  function backToDraw(s) {
+    if (!canRedraw(s)) throw new Error(L('Terug naar de loting kan niet meer: er zijn al uitslagen ingegeven.'));
+    s.matches = [];
+    s.poules.forEach(p => { p.players = p.players.filter(id => !isWithdrawn(s, id)); });
+    s.poules = s.poules.filter(p => p.players.length).map((p, i) => ({ id: pouleName(i), players: p.players }));
+    s.stage = 'draw';
+  }
+
   /* ---------- Spelers tijdens het tornooi ---------- */
   function withdraw(s, pid) {
     const p = s.players.find(x => x.id === pid); p.withdrawn = true;
@@ -1159,7 +1182,7 @@ const TT = (() => {
 
   return { RANKS, DRAW_TIES, TIE_RULES, rankPoule, setTieRule, sortName, rankValue, newState, pouleSizes, drawPoules, roundRobin, startPoules, parseSet, validSet, checkSets,
     checkScore, pouleStandings, allPoulesDone, seedOrder, meetRound, buildBracket, clubBracket, CLUB_TABLES, koEntries, startKnockout, resetKnockout,
-    setResult, clearResult, canEdit, withdraw, addLatePlayer, readyMatches, freeTables, assign, autoAssign, busyPlayers,
+    setResult, clearResult, canEdit, canRedraw, backToDraw, withdraw, addLatePlayer, readyMatches, freeTables, assign, autoAssign, busyPlayers,
     targets, migrate, pickUmpire, isToken, rederive, pouleComplete, maxDepth, groupLabel, placements, finalRanking, podium, isDone, isPlayable, nextId, pouleName };
 })();
 window.TT = TT;
@@ -1689,6 +1712,7 @@ function viewPlayers() {
   let h = setup && photoOk ? `<div class="hero noprint"><img class="photo" src="${photoLocal ? 'clubfoto.jpg' : CLUB_PHOTO}" alt="TTC Sterke Stut" onerror="if(photoLocal){photoLocal=false;this.src=CLUB_PHOTO}else{photoOk=false;this.parentNode.remove()}">${logoOk ? `<img class="logo" src="${CLUB_LOGO}" alt="" onerror="logoOk=false;this.remove()">` : ''}<div>${esc(tName(s.name))} <a href="https://www.sterkestut.be/" target="_blank" rel="noopener">TTC Sterke Stut · sterkestut.be</a></div></div>` : '';
   if (!introHidden) h = introHtml(false) + h;
   if (s.stage === 'poules') {
+    if (TT.canRedraw(s)) h += redrawNotice();
     const min = Math.min(...s.poules.map(p => p.players.length)), def = s.poules.find(p => p.players.length === min).id;
     h += `<div class="card" id="laatkomer" style="border-color:var(--accent)"><h2>＋ ${L('Laatkomer toevoegen')}</h2><form data-form="late" class="row"><input name="name" placeholder="${L('Familienaam Voornaam')}" required style="width:240px" autocomplete="off"> ${rankSelect('rank', '')}
       <select name="poule">${s.poules.map(p => `<option value="${p.id}" ${p.id === def ? 'selected' : ''}>${L('Poule {0} ({1} spelers)', p.id, p.players.length)}</option>`).join('')}</select>
@@ -1785,18 +1809,22 @@ function tieNotesHtml(st) {
   });
   return `<div class="tienotes"><div>${L('Keuze bij gelijkstand')}: ${tieRuleName(st.rule)}</div>${lines.join('')}</div>`;
 }
+// Zolang er geen uitslagen zijn: terug naar de loting om nog een speler te schrappen of toe te voegen.
+const redrawNotice = () => `<div class="notice noprint">${L('Nog geen uitslagen ingegeven. Zegt er iemand af of komt er nog iemand bij? Ga terug naar de loting, pas de spelers aan en maak de poules opnieuw.')} <button data-action="back-draw">↺ ${L('Terug naar de loting')}</button></div>`;
 function viewPoules() {
   const s = state;
   if (s.stage === 'draw') {
     let h = `<div class="row noprint" style="margin-bottom:14px"><button data-action="back-setup">← ${L('Terug naar spelers')}</button><button data-action="redraw-snake">${L('Slangsysteem (standaard)')}</button><button data-action="redraw">${L('Loten binnen de potten')}</button><button class="primary" data-action="start-poules">${L('Poules starten')} →</button></div>
       <div class="row noprint" style="margin-bottom:10px">${tieSelect()}</div>
-      <p class="hint noprint">${L('De nummers 1-4 bepalen de wedstrijden (1-4, 2-3, 1-3, 2-4, 1-2, 3-4). Klik op twee spelers om ze van plaats te wisselen, ook binnen dezelfde poule.')}</p><div class="grid">`;
+      <p class="hint noprint">${L('De nummers 1-4 bepalen de wedstrijden (1-4, 2-3, 1-3, 2-4, 1-2, 3-4). Klik op twee spelers om ze van plaats te wisselen, ook binnen dezelfde poule.')}</p>
+      <p class="hint noprint">${L('Een speler schrappen of toevoegen? Klik op "← Terug naar spelers", pas de lijst aan en klik opnieuw op "Loting maken".')}</p><div class="grid">`;
     s.poules.forEach(p => {
       h += `<div class="card"><h3>${L('Poule {0}', p.id)}</h3>${p.players.map((id, i) => `<div class="drawp ${drawSel === id ? 'sel' : ''}" data-action="draw-swap" data-id="${id}"><b class="mnr" style="min-width:18px">${i + 1}</b>${esc(pname(id))} <span class="muted small">${esc(prank(id))}</span></div>`).join('')}</div>`;
     });
     return h + '</div>';
   }
-  let h = `<div class="row noprint" style="margin-bottom:14px"><button data-action="print">🖨 ${L('Afdrukken (reserve op papier)')}</button><button data-action="slips-poules">🖨 ${L('Wedstrijdbriefjes poules')}</button>
+  let h = TT.canRedraw(s) ? redrawNotice() : '';
+  h += `<div class="row noprint" style="margin-bottom:14px"><button data-action="print">🖨 ${L('Afdrukken (reserve op papier)')}</button><button data-action="slips-poules">🖨 ${L('Wedstrijdbriefjes poules')}</button>
     <span class="muted small">${s.settings.tieRule === 'all' ? L('Blauwe rijen gaan door naar de hoofdtabel. Rangschikking: matchpunten (winst 2, verlies 1, forfait 0), daarna setsaldo en puntensaldo over alle poulewedstrijden, daarna onderling resultaat.') : L('Blauwe rijen gaan door naar de hoofdtabel. Rangschikking: matchpunten (winst 2, verlies 1, forfait 0), daarna onderling resultaat.')}</span></div><div class="grid">`;
   s.poules.forEach(p => {
     const ms = s.matches.filter(m => m.kind === 'poule' && m.poule === p.id);
@@ -2148,6 +2176,9 @@ document.addEventListener('click', e => {
     case 'draw': mutate(s => { s.poules = TT.drawPoules(s.players.filter(p => !p.withdrawn), s.settings.pouleSize, false, Math.random, s.settings.drawTie); s.stage = 'draw'; }); tab = 'poules'; render(); break;
     case 'redraw': mutate(s => { s.poules = TT.drawPoules(s.players.filter(p => !p.withdrawn), s.settings.pouleSize, true, Math.random, s.settings.drawTie); }); break;
     case 'redraw-snake': mutate(s => { s.poules = TT.drawPoules(s.players.filter(p => !p.withdrawn), s.settings.pouleSize, false, Math.random, s.settings.drawTie); }); break;
+    case 'back-draw':
+      if (confirm(L('Terug naar de loting? De poulewedstrijden worden gewist (er zijn nog geen uitslagen). Afgedrukte wedstrijdbriefjes kloppen daarna niet meer: druk ze opnieuw af.'))) { drawSel = null; if (mutate(s => TT.backToDraw(s))) { tab = 'poules'; render(); toast(L('Terug bij de loting')); } }
+      break;
     case 'back-setup': mutate(s => { s.stage = 'setup'; s.poules = []; }); tab = 'spelers'; render(); break;
     case 'draw-swap':
       if (!drawSel) { drawSel = id; render(); break; }

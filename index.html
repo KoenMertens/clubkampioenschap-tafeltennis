@@ -25,6 +25,7 @@ nav button:hover{color:#fff}
 /* keuzescherm (geen tornooi gekozen): enkel de taalkeuze blijft in de kop */
 body.choosing nav,body.choosing .hdr-right button{display:none}
 .t-list{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.t-item{display:flex;gap:8px;align-items:center;max-width:100%}
 .t-list a{text-decoration:none;display:inline-flex;gap:10px;align-items:baseline;max-width:100%;overflow-wrap:anywhere}
 .print-title,.slip-t{display:none}
 /* vermelding van de maker (MKict), ook op afdrukken */
@@ -459,6 +460,20 @@ const I18N_TABLE = {
   "Typ <b>11-7</b>, of kort vanuit {0}: <b>7</b> = 11-7 gewonnen, <b>-9</b> = 9-11 verloren, <b>12</b> = 14-12.": ["Tapez <b>11-7</b>, ou en bref du point de vue de {0} : <b>7</b> = gagné 11-7, <b>-9</b> = perdu 9-11, <b>12</b> = 14-12.", "Type <b>11-7</b>, or in short from {0}’s side: <b>7</b> = won 11-7, <b>-9</b> = lost 9-11, <b>12</b> = 14-12."],
   "Opslaan": ["Enregistrer", "Save"],
   "Annuleren": ["Annuler", "Cancel"],
+  "Tornooi verwijderen uit deze browser": ["Supprimer le tournoi de ce navigateur", "Remove the tournament from this browser"],
+  "Verwijderen wist het tornooi enkel in deze browser. Heeft het spelers, dan wordt eerst automatisch een back-up gedownload.": ["La suppression n’efface le tournoi que dans ce navigateur. S’il contient des joueurs, une sauvegarde est d’abord téléchargée automatiquement.", "Removing only deletes the tournament in this browser. If it has players, a backup is downloaded automatically first."],
+  "Tornooi uit back-up laden": ["Charger un tournoi depuis une sauvegarde", "Load a tournament from a backup"],
+  "Tornooi voorbereid op een andere laptop? Kies het back-upbestand (.json), bv. van een USB-stick. Het tornooi komt hier met alle spelers, poules en uitslagen.": ["Tournoi préparé sur un autre ordinateur ? Choisissez le fichier de sauvegarde (.json), p. ex. sur une clé USB. Le tournoi arrive ici avec tous les joueurs, poules et résultats.", "Tournament prepared on another laptop? Choose the backup file (.json), e.g. from a USB stick. The tournament comes here with all players, groups and results."],
+  "Bestand {0}: {1} spelers.": ["Fichier {0} : {1} joueurs.", "File {0}: {1} players."],
+  "Laden en openen": ["Charger et ouvrir", "Load and open"],
+  "Back-upbestand kiezen": ["Choisir le fichier de sauvegarde", "Choose backup file"],
+  "Opslaan in de browser lukt niet. Open een tornooi en gebruik daar Back-up laden.": ["L’enregistrement dans le navigateur ne fonctionne pas. Ouvrez un tournoi et utilisez-y Charger une sauvegarde.", "Saving in the browser does not work. Open a tournament and use Load backup there."],
+  "Er bestaat al een tornooi met de naam {0} in deze browser. Kies een andere naam, of vervang het bestaande tornooi door de back-up.": ["Un tournoi nommé {0} existe déjà dans ce navigateur. Choisissez un autre nom ou remplacez le tournoi existant par la sauvegarde.", "A tournament named {0} already exists in this browser. Choose another name, or replace the existing tournament with the backup."],
+  "Bestaand tornooi vervangen": ["Remplacer le tournoi existant", "Replace the existing tournament"],
+  "Tornooi {0} verwijderen uit deze browser? Alle spelers en uitslagen van dit tornooi worden gewist.": ["Supprimer le tournoi {0} de ce navigateur ? Tous les joueurs et résultats de ce tournoi seront effacés.", "Remove tournament {0} from this browser? All players and results of this tournament will be deleted."],
+  "Tornooi {0} verwijderd": ["Tournoi {0} supprimé", "Tournament {0} removed"],
+  "Tornooi {0} vervangen door de back-up? Wat nu in dat tornooi staat, kun je daarna terugzetten met \"Ongedaan maken\".": ["Remplacer le tournoi {0} par la sauvegarde ? Vous pourrez ensuite récupérer son contenu actuel avec « Annuler ».", "Replace tournament {0} with the backup? You can get its current content back afterwards with \"Undo\"."],
+  "Op een andere laptop hoef je eerst geen tornooi aan te maken: klik op 📂 Tornooien en kies Tornooi uit back-up laden.": ["Sur un autre ordinateur, inutile de créer d’abord un tournoi : cliquez sur 📂 Tournois et choisissez Charger un tournoi depuis une sauvegarde.", "On another laptop you don’t need to create a tournament first: click 📂 Tournaments and choose Load a tournament from a backup."],
   "Uitslag wissen": ["Effacer le résultat", "Clear result"],
   "Of meteen alleen de sets": ["Ou seulement les manches", "Or just the games"],
   "Forfait {0}": ["Forfait {0}", "Walkover: {0} absent"],
@@ -1189,7 +1204,36 @@ const TS = (() => {
     st.setItem(keys(name).state, JSON.stringify(fresh));
     return { name: isDefault(name) ? DEFAULT : name };
   }
-  return { DEFAULT, LEGACY, clean, same, isDefault, keys, names, find, list, create };
+  // Bewaart een back-up (data) als tornooi n, bv. op een andere laptop. Bestaat n al, dan enkel met
+  // replace; het oude tornooi gaat dan in de historiek van dat tornooi, zodat "Ongedaan maken" het
+  // terugzet. Geeft {name} of {error: 'empty' | 'exists', name}.
+  function restore(st, n, data, replace) {
+    const name = clean(n);
+    if (!name) return { error: 'empty' };
+    const old = find(st, name);
+    if (old && !replace) return { error: 'exists', name: old };
+    const k = keys(old || name);
+    let hist = [];
+    if (old) {
+      try { hist = JSON.parse(st.getItem(k.hist)) || []; } catch (e) { hist = []; }
+      if (!Array.isArray(hist)) hist = [];
+      const prev = st.getItem(k.state);
+      if (prev) hist.push(prev);
+      hist = hist.slice(-40);
+    }
+    st.setItem(k.state, JSON.stringify(data));
+    st.setItem(k.hist, JSON.stringify(hist));
+    return { name: isDefault(old || name) ? DEFAULT : (old || name) };
+  }
+  // Verwijdert een tornooi (spelers, uitslagen en historiek) uit deze browser.
+  function remove(st, n) {
+    const name = find(st, n);
+    if (!name) return false;
+    const k = keys(name);
+    st.removeItem(k.state); st.removeItem(k.hist);
+    return true;
+  }
+  return { DEFAULT, LEGACY, clean, same, isDefault, keys, names, find, list, create, restore, remove };
 })();
 window.TS = TS;
 
@@ -1212,9 +1256,9 @@ function load() {
   try { state = TT.migrate(JSON.parse(localStorage.getItem(KEY)) || TT.newState()); } catch (e) { state = TT.newState(); }
   try { history = JSON.parse(localStorage.getItem(HKEY)) || []; } catch (e) { history = []; }
 }
-let storageOk = true;
+let storageOk = true, removed = false;     // removed: dit tornooi is in een ander tabblad verwijderd
 function persist() {
-  if (!TID || !state) return;
+  if (!TID || !state || removed) return;
   try { localStorage.setItem(KEY, JSON.stringify(state)); localStorage.setItem(HKEY, JSON.stringify(history.slice(-40))); storageOk = true; }
   catch (e) { storageOk = false; }
 }
@@ -1348,20 +1392,28 @@ function tUrl(name) {
   if (name) u.searchParams.set('t', name); else u.searchParams.delete('t');
   return u.href;
 }
-/* ---------- Keuzescherm: bestaand tornooi openen of een nieuw aanmaken ---------- */
-let tErr = '';
+/* ---------- Keuzescherm: bestaand tornooi openen, verwijderen, uit een back-up laden of nieuw aanmaken ---------- */
+let tErr = '', pending = null, pendErr = '';     // pending = {data, name, file}: gekozen back-upbestand dat nog geladen moet worden
 function renderChooser() {
   document.body.classList.remove('display'); document.body.classList.add('choosing');
   applyLang();
-  const typed = $app.querySelector('[data-tnew]');
+  const typed = $app.querySelector('[data-tnew]'), typedImp = $app.querySelector('[data-timport]');
   const val = typed ? typed.value : T_ASKED;
+  if (pending && typedImp) pending.name = typedImp.value;
   let list = [];
   try { list = TS.list(localStorage); } catch (e) {}
   document.getElementById('title').textContent = L('Kies een tornooi');
   document.title = L('Kies een tornooi');
   $app.innerHTML = `${T_ASKED && !tErr ? `<div class="notice">${L('Het tornooi {0} bestaat nog niet in deze browser. Maak het hieronder aan of open een ander tornooi.', `<b>${esc(T_ASKED)}</b>`)}</div>` : ''}
     <div class="card"><h2>${L('Bestaand tornooi openen')}</h2>
-    ${list.length ? `<div class="t-list">${list.map(t => `<a class="btn" href="${esc(tUrl(t.name))}"><b>${esc(t.name)}</b><span class="muted small">${L('{0} spelers', t.players)}</span></a>`).join('')}</div>` : `<p class="muted">${L('Nog geen tornooien in deze browser.')}</p>`}</div>
+    ${list.length ? `<div class="t-list">${list.map(t => `<div class="t-item"><a class="btn" href="${esc(tUrl(t.name))}"><b>${esc(t.name)}</b><span class="muted small">${L('{0} spelers', t.players)}</span></a><button class="sm danger" data-action="t-delete" data-name="${esc(t.name)}" title="${L('Tornooi verwijderen uit deze browser')}">🗑 ${L('Verwijderen')}</button></div>`).join('')}</div>
+      <p class="hint">${L('Verwijderen wist het tornooi enkel in deze browser. Heeft het spelers, dan wordt eerst automatisch een back-up gedownload.')}</p>` : `<p class="muted">${L('Nog geen tornooien in deze browser.')}</p>`}</div>
+    <div class="card"><h2>${L('Tornooi uit back-up laden')}</h2>
+    <p class="muted">${L('Tornooi voorbereid op een andere laptop? Kies het back-upbestand (.json), bv. van een USB-stick. Het tornooi komt hier met alle spelers, poules en uitslagen.')}</p>
+    ${pending ? `<p>${L('Bestand {0}: {1} spelers.', `<b>${esc(pending.file)}</b>`, pending.data.players.length)}</p>
+      <div class="row"><label>${L('Naam van het tornooi')} <input data-timport maxlength="60" value="${esc(pending.name)}" style="width:260px"></label>
+      <button class="primary" data-action="t-import">${L('Laden en openen')}</button><button data-action="t-import-cancel">${L('Annuleren')}</button></div>${pendErr}`
+    : `<div class="row"><label class="btn">⬆ ${L('Back-upbestand kiezen')} <input type="file" accept=".json,application/json" data-action="t-file" style="display:none"></label></div>`}</div>
     <div class="card"><h2>${L('Nieuw tornooi aanmaken')}</h2>
     <p class="muted">${L('Elk tornooi heeft een eigen naam en bewaart zijn eigen spelers en uitslagen. Zo kun je op dezelfde laptop meerdere tornooien naast elkaar openen, elk in een eigen tabblad.')}</p>
     <div class="row"><label>${L('Naam van het tornooi')} <input data-tnew maxlength="60" placeholder="${L('bv. Familiedubbel')}" value="${esc(val)}" style="width:260px"></label>
@@ -1378,6 +1430,40 @@ function createTournament() {
     renderChooser(); $app.querySelector('[data-tnew]')?.focus(); return;
   }
   location.href = tUrl(r.name);
+}
+// Back-upbestand gekozen op het keuzescherm: toon de naam (aanpasbaar) en wacht op "Laden en openen".
+function chooseBackupFile(file) {
+  file.text().then(t => {
+    const b = readBackup(t, file.name);
+    if (!b) { toast(L('Dit is geen geldig back-upbestand.'), true); return; }
+    pending = { data: b.data, name: b.name, file: file.name }; pendErr = '';
+    renderChooser(); $app.querySelector('[data-timport]')?.focus();
+  }, () => toast(L('Dit is geen geldig back-upbestand.'), true));
+}
+function importTournament(replace) {
+  if (!pending) return;
+  const name = TS.clean($app.querySelector('[data-timport]')?.value ?? pending.name);
+  pending.name = name;
+  let r;
+  try { r = TS.restore(localStorage, name, pending.data, replace); }
+  catch (e) { pendErr = `<p style="color:var(--bad)">${L('Opslaan in de browser lukt niet. Open een tornooi en gebruik daar Back-up laden.')}</p>`; renderChooser(); return; }
+  if (r.error === 'empty') { pendErr = `<p style="color:var(--bad)">${L('Geef het tornooi een naam.')}</p>`; renderChooser(); $app.querySelector('[data-timport]')?.focus(); return; }
+  if (r.error === 'exists') {
+    pendErr = `<p style="color:var(--bad)">${L('Er bestaat al een tornooi met de naam {0} in deze browser. Kies een andere naam, of vervang het bestaande tornooi door de back-up.', `<b>${esc(r.name)}</b>`)}</p>
+      <button class="danger" data-action="t-import-replace" data-name="${esc(r.name)}">${L('Bestaand tornooi vervangen')}</button>`;
+    renderChooser(); return;
+  }
+  pending = null;
+  location.href = tUrl(r.name);
+}
+function deleteTournament(name) {
+  let st = null;
+  try { st = JSON.parse(localStorage.getItem(TS.keys(name).state)); } catch (e) { st = null; }
+  const has = !!(st && Array.isArray(st.players) && st.players.length);
+  if (!confirm(L('Tornooi {0} verwijderen uit deze browser? Alle spelers en uitslagen van dit tornooi worden gewist.', name) + (has ? '\n\n' + L('Er wordt eerst automatisch een back-up gedownload.') : ''))) return;
+  if (has) downloadBackup(st, name);
+  try { TS.remove(localStorage, name); } catch (e) {}
+  renderChooser(); toast(L('Tornooi {0} verwijderd', name));
 }
 
 function render() {
@@ -1879,7 +1965,8 @@ function viewBackup() {
     <div class="card"><h2>${L('Back-up')}</h2>
     <p>${L('Alles wordt automatisch in deze browser bewaard (ook zonder internet). Download af en toe een back-up, bv. na de poules. Met een back-up kun je verder op een andere laptop.')}</p>
     <div class="row"><button class="primary" data-action="export">⬇ ${L('Back-up downloaden')}</button>
-    <label class="btn">⬆ ${L('Back-up laden')} <input type="file" accept=".json,application/json" data-action="import" style="display:none"></label></div></div>
+    <label class="btn">⬆ ${L('Back-up laden')} <input type="file" accept=".json,application/json" data-action="import" style="display:none"></label></div>
+    <p class="hint">${L('Op een andere laptop hoef je eerst geen tornooi aan te maken: klik op 📂 Tornooien en kies Tornooi uit back-up laden.')}</p></div>
     <div class="card"><h2>${L('Instellingen tijdens het tornooi')}</h2><div class="row">
       <label>${L('Aantal tafels')} <input type="number" min="1" max="30" data-set="tables" value="${s.settings.tables}" style="width:70px"></label>
       ${hcSelect(s)}
@@ -1944,13 +2031,36 @@ function openScore(id) {
   setTimeout(() => $modal.querySelector('input[name=s0]')?.focus(), 0);
 }
 const closeModal = () => { $modal.innerHTML = ''; };
-function exportBackup() {
-  const blob = new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' });
+// Download een back-up van toestand st van tornooi tid. In het bestand staat ook de naam van het
+// tornooi (veld 'tournament'), zodat het op een andere laptop onder dezelfde naam terugkomt.
+function downloadBackup(st, tid, title) {
+  const blob = new Blob([JSON.stringify(Object.assign({}, st, { tournament: tid }), null, 1)], { type: 'application/json' });
   const u = URL.createObjectURL(blob), l = document.createElement('a');
   const d = new Date(), pad = n => String(n).padStart(2, '0');
-  const nm = (tName(state.name) || 'tornooi').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'tornooi';
+  title = title || (st.name && !DEFAULT_NAMES.includes(st.name) ? st.name : tid);
+  const nm = (title || 'tornooi').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'tornooi';
   l.href = u; l.download = `${nm}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
   document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+}
+const exportBackup = () => downloadBackup(state, TID, tName(state.name));
+// Leest een back-upbestand: {data, name} met de toestand en de naam van het tornooi, of null als het
+// geen geldige back-up is. Oudere back-ups hebben geen veld 'tournament': dan geldt de zelfgekozen
+// naam, anders de bestandsnaam zonder datum (familiedubbel-20261218-1703.json -> Familiedubbel).
+function readBackup(text, fileName) {
+  let d;
+  try { d = JSON.parse(text); } catch (e) { return null; }
+  if (!d || typeof d !== 'object' || Array.isArray(d) || !d.settings || typeof d.settings !== 'object' || !Array.isArray(d.players)) return null;
+  const from = TS.clean(typeof d.tournament === 'string' ? d.tournament : '');
+  delete d.tournament;
+  if (!Array.isArray(d.poules)) d.poules = [];
+  if (!Array.isArray(d.matches)) d.matches = [];
+  TT.migrate(d);
+  let name = from || (typeof d.name === 'string' && !DEFAULT_NAMES.includes(d.name) ? TS.clean(d.name) : '');
+  if (!name) {
+    const stem = TS.clean(String(fileName || '').replace(/\.json$/i, '').replace(/\s*\(\d+\)$/, '').replace(/-\d{8}-\d{4}$/, '').replace(/[-_]+/g, ' '));
+    name = stem ? stem[0].toLocaleUpperCase('nl') + stem.slice(1) : '';
+  }
+  return { data: d, name };
 }
 
 /* ---------- Events ---------- */
@@ -2009,7 +2119,14 @@ document.addEventListener('submit', e => {
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-action]'); if (!el) return;
   const a = el.dataset.action, id = el.dataset.id;
-  if (!TID) { if (a === 't-create') createTournament(); return; }
+  if (!TID) {
+    if (a === 't-create') createTournament();
+    else if (a === 't-delete') deleteTournament(el.dataset.name);
+    else if (a === 't-import') importTournament(false);
+    else if (a === 't-import-replace') { if (confirm(L('Tornooi {0} vervangen door de back-up? Wat nu in dat tornooi staat, kun je daarna terugzetten met "Ongedaan maken".', el.dataset.name))) importTournament(true); }
+    else if (a === 't-import-cancel') { pending = null; pendErr = ''; renderChooser(); }
+    return;
+  }
   if (a === 'club-random') {
     const free = [...$app.querySelectorAll('.club-list input:not(:disabled)')];
     free.forEach(c => { c.checked = false; });
@@ -2070,6 +2187,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const el = e.target;
   if (el.matches('[data-lang]')) { setLang(el.value); return; }
+  if (!TID) { if (el.dataset.action === 't-file' && el.files[0]) { chooseBackupFile(el.files[0]); el.value = ''; } return; }
   if (el.matches('[data-vttlpick]')) {
     if (el.value === '__load') vttlLoadClubs();
     else if (el.value) vttlLoadMembers(el.value);
@@ -2105,20 +2223,26 @@ document.addEventListener('change', e => {
     mutate(s => TT.assign(s, el.dataset.assign, +el.value));
   } else if (el.dataset.action === 'import' && el.files[0]) {
     el.files[0].text().then(t => {
-      try { const d = JSON.parse(t); if (!d.settings || !Array.isArray(d.players)) throw 0; mutate(s => { Object.keys(s).forEach(k => delete s[k]); Object.assign(s, d); TT.migrate(s); }); toast(L('Back-up geladen')); }
-      catch (_) { toast(L('Dit is geen geldig back-upbestand.'), true); }
-    });
+      const b = readBackup(t, el.files[0].name);
+      el.value = '';
+      if (!b) { toast(L('Dit is geen geldig back-upbestand.'), true); return; }
+      if (mutate(s => { Object.keys(s).forEach(k => delete s[k]); Object.assign(s, b.data); TT.migrate(s); })) toast(L('Back-up geladen'));
+    }, () => toast(L('Dit is geen geldig back-upbestand.'), true));
   }
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeModal();
   if (e.key === 'Enter' && !TID && e.target.matches?.('[data-tnew]')) createTournament();
+  if (e.key === 'Enter' && !TID && e.target.matches?.('[data-timport]')) importTournament(false);
   if (e.key === 'Enter' && e.target.matches?.('[data-clubfind]')) {      // Enter in het zoekveld: is er precies één club, kies die
     const q = nameKey(clubFind), hit = q ? (vttlClubs || []).filter(c => nameKey(c.name + ' ' + c.code).includes(q)) : [];
     if (hit.length === 1) vttlLoadMembers(hit[0].code);
   }
 });
-window.addEventListener('storage', e => { if (!TID) { if (e.key === LKEY) { LANG = loadLang(); render(); } return; } if (e.key === KEY || e.key === LKEY) { if (e.key === LKEY) LANG = loadLang(); load(); if (!$modal.innerHTML) render(); } });
+window.addEventListener('storage', e => {
+  if (!TID) { if (e.key === LKEY) { LANG = loadLang(); render(); } return; }
+  if (e.key === KEY && e.newValue === null) { removed = true; location.href = tUrl(''); return; }     // in een ander tabblad verwijderd
+  if (e.key === KEY || e.key === LKEY) { if (e.key === LKEY) LANG = loadLang(); load(); if (!$modal.innerHTML) render(); } });
 window.addEventListener('hashchange', render);
 window.addEventListener('beforeunload', persist);
 setInterval(() => { if (TID && isDisplay()) { load(); render(); } }, 5000);

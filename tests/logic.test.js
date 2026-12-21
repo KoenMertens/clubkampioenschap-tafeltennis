@@ -561,4 +561,44 @@ for (const n of [8, 13, 17, 22, 29, 30]) {
   assert.strictEqual(TS.clean('  a   b  '), 'a b'); assert.strictEqual(TS.clean(null), ''); assert.strictEqual(TS.clean('y'.repeat(80)).length, 60);
   assert.deepStrictEqual(TS.list(fake({ [OLD]: '{kapot' })), [{ name: 'Clubkampioenschap', players: 0 }]);
 }
+// --- tornooi uit een back-up laden (andere laptop) en tornooi verwijderen
+{
+  const TS = window.TS;
+  const fake = init => { const m = new Map(Object.entries(init || {})); return { get length() { return m.size; }, key: i => [...m.keys()][i] ?? null, getItem: k => m.has(k) ? m.get(k) : null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); }, dump: () => Object.fromEntries(m) }; };
+  const OLD = 'tt-clubkampioenschap-v1';
+  const bk = TT.newState(); bk.players.push({ id: 'p1', name: 'Team Kris', rank: 'NG' }, { id: 'p2', name: 'Team Wim', rank: 'NG' });
+  // lege laptop: gewoon aanmaken, zonder historiek
+  const st = fake({ 'tt-lang': 'nl' });
+  assert.deepStrictEqual(TS.restore(st, '  Familiedubbel ', bk), { name: 'Familiedubbel' });
+  const k = TS.keys('Familiedubbel');
+  assert.deepStrictEqual(JSON.parse(st.getItem(k.state)), bk);
+  assert.strictEqual(st.getItem(k.hist), '[]');
+  assert.deepStrictEqual(TS.list(st), [{ name: 'Familiedubbel', players: 2 }]);
+  assert.deepStrictEqual(TS.restore(st, ' ', bk), { error: 'empty' });
+  // bestaande naam (hoofdletters tellen niet): weigeren, tenzij vervangen
+  const before = st.getItem(k.state);
+  st.setItem(k.hist, JSON.stringify(['{"a":1}']));
+  assert.deepStrictEqual(TS.restore(st, 'FAMILIEDUBBEL', TT.newState()), { error: 'exists', name: 'Familiedubbel' });
+  assert.strictEqual(st.getItem(k.state), before);
+  assert.deepStrictEqual(TS.restore(st, 'familiedubbel', TT.newState(), true), { name: 'Familiedubbel' });
+  assert.strictEqual(JSON.parse(st.getItem(k.state)).players.length, 0);
+  assert.deepStrictEqual(JSON.parse(st.getItem(k.hist)), ['{"a":1}', before]);      // ongedaan maken zet het oude tornooi terug
+  assert.deepStrictEqual(TS.names(st), ['Familiedubbel']);
+  // historiek blijft beperkt tot 40 en kapotte historiek breekt niets
+  st.setItem(k.hist, JSON.stringify(Array.from({ length: 40 }, (_, i) => String(i))));
+  TS.restore(st, 'Familiedubbel', bk, true);
+  const h = JSON.parse(st.getItem(k.hist)); assert.strictEqual(h.length, 40); assert.strictEqual(h[0], '1');
+  st.setItem(k.hist, '{kapot'); TS.restore(st, 'Familiedubbel', bk, true); assert.strictEqual(JSON.parse(st.getItem(k.hist)).length, 1);
+  // Clubkampioenschap gebruikt de oude sleutels
+  assert.deepStrictEqual(TS.restore(st, 'clubkampioenschap', bk), { name: 'Clubkampioenschap' });
+  assert(st.getItem(OLD));
+  // verwijderen: staat en historiek weg, andere tornooien en globale sleutels blijven
+  assert.strictEqual(TS.remove(st, 'FAMILIEdubbel'), true);
+  assert.strictEqual(st.getItem(k.state), null); assert.strictEqual(st.getItem(k.hist), null);
+  assert.deepStrictEqual(TS.names(st), ['Clubkampioenschap']);
+  assert.strictEqual(TS.remove(st, 'bestaat niet'), false);
+  st.setItem(OLD + '-historiek', '[]');
+  assert.strictEqual(TS.remove(st, 'Clubkampioenschap'), true);
+  assert.deepStrictEqual(st.dump(), { 'tt-lang': 'nl' });
+}
 console.log('Alle logicatests geslaagd.');

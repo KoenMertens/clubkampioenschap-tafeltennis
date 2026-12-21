@@ -561,6 +561,39 @@ for (const n of [8, 13, 17, 22, 29, 30]) {
   assert.strictEqual(TS.clean('  a   b  '), 'a b'); assert.strictEqual(TS.clean(null), ''); assert.strictEqual(TS.clean('y'.repeat(80)).length, 60);
   assert.deepStrictEqual(TS.list(fake({ [OLD]: '{kapot' })), [{ name: 'Clubkampioenschap', players: 0 }]);
 }
+// --- terug naar de loting zolang er geen uitslagen zijn (bv. na het laden van een back-up, zonder historiek)
+{
+  const s = TT.newState();
+  for (let i = 1; i <= 13; i++) s.players.push({ id: 'p' + i, name: 'Team ' + i, rank: 'NG' });
+  s.poules = TT.drawPoules(s.players, 4, false, Math.random, 'list'); s.stage = 'draw';
+  assert.strictEqual(TT.canRedraw(s), false);                       // nog geen poules gestart
+  const draw = JSON.stringify(s.poules);
+  TT.startPoules(s);
+  assert.strictEqual(TT.canRedraw(s), true);
+  TT.autoAssign(s);                                                  // tafels toegewezen: mag nog
+  assert.strictEqual(TT.canRedraw(s), true);
+  const back = JSON.parse(JSON.stringify(s)); TT.backToDraw(back);
+  assert.strictEqual(back.stage, 'draw'); assert.deepStrictEqual(back.matches, []); assert.strictEqual(JSON.stringify(back.poules), draw);
+  // afmelding: forfaits tellen niet als uitslag, de afgemelde speler verdwijnt uit de poule
+  const w = JSON.parse(JSON.stringify(s)); TT.withdraw(w, 'p1');
+  assert(w.matches.some(m => m.winner)); assert.strictEqual(TT.canRedraw(w), true);
+  TT.backToDraw(w);
+  assert(!w.poules.some(p => p.players.includes('p1'))); assert.strictEqual(w.poules.reduce((n, p) => n + p.players.length, 0), 12);
+  // poule leeg door afmeldingen: poules worden opnieuw A, B, C genoemd
+  const e = TT.newState(); e.players = ['a', 'b', 'c', 'd', 'e', 'f'].map(id => ({ id, name: id, rank: 'NG' }));
+  e.poules = [{ id: 'A', players: ['a', 'b', 'c'] }, { id: 'B', players: ['d', 'e', 'f'] }]; TT.startPoules(e);
+  ['a', 'b', 'c'].forEach(id => TT.withdraw(e, id));
+  TT.backToDraw(e); assert.deepStrictEqual(e.poules, [{ id: 'A', players: ['d', 'e', 'f'] }]);
+  // een echte uitslag (of forfait zonder afmelding): niet meer
+  const r = JSON.parse(JSON.stringify(s)); const m = r.matches[0];
+  TT.setResult(r, m.id, { score: [2, 0] });
+  assert.strictEqual(TT.canRedraw(r), false); assert.throws(() => TT.backToDraw(r));
+  TT.clearResult(r, m.id); assert.strictEqual(TT.canRedraw(r), true);
+  TT.setResult(r, m.id, { wo: 1 }); assert.strictEqual(TT.canRedraw(r), false);
+  // eindrondes aangemaakt (ook zonder uitslagen): niet
+  const k = JSON.parse(JSON.stringify(s)); TT.startKnockout(k); assert.strictEqual(TT.canRedraw(k), false);
+  TT.resetKnockout(k); assert.strictEqual(TT.canRedraw(k), true);
+}
 // --- tornooi uit een back-up laden (andere laptop) en tornooi verwijderen
 {
   const TS = window.TS;
